@@ -103,3 +103,20 @@ jobs:
           gh release create "$tag" "$env:ARTIFACT_ZIP" "$env:ARTIFACT_EXE" "$env:ARTIFACT_SHA" `
             --title "v$env:VERSION ($env:SHA)" `
             --notes $notes
+
+      - name: Update README version badge
+        if: github.ref == 'refs/heads/master'
+        shell: pwsh
+        run: |
+          if (Test-Path "README.md") {
+            $readme = Get-Content -LiteralPath "README.md" -Raw -Encoding UTF8
+            $updated = $readme -replace '<!-- VERSION_BADGE -->.*?<!-- /VERSION_BADGE -->', "<!-- VERSION_BADGE -->**Versión actual:** ``v$env:VERSION``<!-- /VERSION_BADGE -->"
+            if ($updated -ne $readme) {
+              Set-Content -LiteralPath "README.md" -Value $updated -Encoding UTF8 -NoNewline
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git add README.md
+              git commit -m "Docs: actualizar versión en README a v$env:VERSION [skip ci]"
+              git push origin HEAD:master
+            }
+          }
