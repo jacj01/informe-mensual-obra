@@ -7,7 +7,7 @@
 <meta name="description" content="Kardex imprimible de almacén de obra: movimiento completo por material con saldo corrido. Entradas, salidas, ajustes y stock actualizado por período. Incluye valorización por insumo, códigos de barras y firma del encargado de bodega. Control de inventario por obra en administración directa.">
 <title>Kardex - {{ MESES[mes-1] }} {{ anio }}</title>
 <link rel="icon" href="{{ url_for('static', filename='img/Logo.png') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/print.css', v=16) }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/print.css', v=30) }}">
 {{ tema_css|safe }}
 <style>
   .seccion { margin-top: 10px; page-break-inside: avoid; }
@@ -18,8 +18,8 @@
   .sal { color: #a62626; font-weight: 700; }
   .empty { color: var(--texto2); font-style: italic; padding: 8px; text-align: center; }
   .tabla th { background: var(--azul-osc); color: #fff; }
-  .tabla th.ent-head { background: #dcf5e5; color: #14532d; }
-  .tabla th.sal-head { background: #fca8a2; color: #7f1d1d; }
+  .hoja table.tabla thead th.ent-head { background: #dcf5e5; color: #14532d; --sep: rgba(30,58,95,.32); border-right-color: var(--sep); border-bottom-color: var(--sep); }
+  .hoja table.tabla thead th.sal-head { background: #fca8a2; color: #7f1d1d; --sep: rgba(30,58,95,.32); border-right-color: var(--sep); border-bottom-color: var(--sep); }
   .num { text-align: right; }
   .ctr { text-align: center; }
   .wrap { word-break: break-word; }
@@ -46,6 +46,7 @@
     </div>
     <div class="enc-der">
       <div class="periodo">{{ MESES[mes-1] }} {{ anio }}</div>
+      <div class="num-doc" style="margin-top:6px">KARDEX</div>
     </div>
   </div>
   <div class="info-grid">
@@ -89,7 +90,7 @@
           <th class="num"></th><th></th><th></th>
           <th class="num"></th>
           <th class="num ent-head">Cant.</th>
-          <th class="ent-head">N° OC / Pecosa</th>
+          <th class="ent-head">N° OC / PeCOSA</th>
           <th class="ent-head">Proveedor</th>
           <th class="num sal-head">Cant.</th>
           <th class="sal-head">Actividad</th>

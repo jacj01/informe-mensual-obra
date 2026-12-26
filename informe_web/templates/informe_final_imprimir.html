@@ -7,7 +7,7 @@
 <meta name="description" content="Anexo N° 02 - Esquema: Informe Final de la Obra (Directiva N° 017-2023-CG/GMPL).">
 <title>Anexo N° 02 - Informe Final de la Obra</title>
 <link rel="icon" href="{{ url_for('static', filename='img/Logo.png') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/print.css', v=16) }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/print.css', v=30) }}">
 {{ tema_css|safe }}
 <style>
   /* Página vertical (narrativa) y horizontal (cuadros anchos). Márgenes oficiales 1.91/1.78 cm. */
@@ -23,12 +23,15 @@
   .subtitulo-principal { text-align: center; font-size: 8.2pt; font-weight: 700; color: var(--azul-claro); text-transform: uppercase; margin-bottom: 7px; }
   .sec-titulo { font-size: 8.4pt; font-weight: 800; color: var(--azul-osc); text-transform: uppercase; letter-spacing: .2px; margin: 8px 0 2px; border-bottom: 1.4px solid var(--azul-claro); padding-bottom: 1px; }
   .sec-subtitulo { font-size: 7.8pt; font-weight: 700; color: var(--azul-osc); margin: 6px 0 2px; }
-  .sec-parrafo { font-size: 7.9pt; line-height: 1.55; color: var(--texto); text-align: justify; white-space: pre-wrap; margin: 0 0 3px; }
+  .sec-parrafo { font-size: 7.9pt; line-height: 1.55; color: var(--texto); text-align: justify; white-space: normal; text-justify: inter-word; margin: 0 0 3px; }
   ul.lista { margin: 1px 0 3px 10px; }
   ul.lista li { font-size: 7.5pt; line-height: 1.5; color: var(--texto); margin-bottom: 1px; text-align: justify; }
-  table.tabla { width: 100%; border-collapse: collapse; margin: 3px 0 5px; }
+  /* Autoajuste de columnas: el script imprimir_autofit.js mide anchos naturales
+     y reduce la fuente si el cuadro excede la hoja. Con table-layout: fixed
+     las columnas se reparten por igual y los encabezados se derraman. */
+  table.tabla { width: 100%; table-layout: auto; border-collapse: collapse; margin: 3px 0 5px; }
   table.tabla th, table.tabla td { border: .6px solid var(--borde); padding: 1px 2px; font-size: 7.1pt; }
-  table.tabla thead th { background: var(--bg); color: var(--azul-osc); font-weight: 700; text-transform: uppercase; }
+  /* Cabeceras con el mismo azul institucional y texto blanco que el resto de hojas. */
   table.tabla td.ctr, table.tabla th.ctr { text-align: center; }
   .num { text-align: right; white-space: nowrap; }
   .firmas { display: flex; justify-content: space-around; margin-top: 60px; }

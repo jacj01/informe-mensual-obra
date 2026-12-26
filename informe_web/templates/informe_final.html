@@ -31,7 +31,7 @@
 <div class="card">
   <div class="card-head between">
     <h2><i class="bi bi-file-earmark-text"></i> Anexo N° 02 - Esquema: Informe Final de la Obra</h2>
-    <a class="btn btn-primary btn-imprimir-informe" href="{{ url_for('informe_final_imprimir') }}" target="_blank">
+    <a class="btn btn-primary btn-imprimir-informe" href="{{ url_for('informe_final_imprimir') }}" target="_blank" rel="noopener noreferrer">
       <i class="bi bi-printer"></i> Imprimir Informe Final</a>
   </div>
   <div class="total-bar">
@@ -127,11 +127,31 @@
     </div>
     <div class="form-actions" style="margin-top:12px">
       <button type="submit" class="btn btn-primary btn-lg"><i class="bi bi-check2-circle"></i> Guardar Informe Final</button>
-      <a class="btn btn-outline btn-imprimir-informe" href="{{ url_for('informe_final_imprimir') }}" target="_blank"><i class="bi bi-printer"></i> Ver/imprimir Anexo N.° 02</a>
+      <a class="btn btn-outline btn-imprimir-informe" href="{{ url_for('informe_final_imprimir') }}" target="_blank" rel="noopener noreferrer"><i class="bi bi-printer"></i> Ver/imprimir Anexo N.° 02</a>
     </div>
   </div>
 </form>
 
+<div class="agrup-step">
+  <b><i class="bi bi-diagram-3"></i> Configuración por expediente</b>
+  <span id="progreso-informe">Bloque 1 de 4 · Memoria y especificaciones</span>
+</div>
+<div class="agrup-tabs" role="tablist" aria-label="Secciones del Informe Final">
+  <button type="button" class="agrup-tab activo" id="tab-inf-memoria" role="tab" aria-controls="panel-inf-memoria" aria-selected="true" data-grupo="informe" data-panel="panel-inf-memoria" data-etiqueta="Memoria y especificaciones" onclick="activarPanelAgrupado('informe','panel-inf-memoria',this)">
+    <span class="agrup-num">01</span><span class="agrup-txt"><b>Memoria y especificaciones</b><small>Contenido narrativo del informe</small></span>
+  </button>
+  <button type="button" class="agrup-tab" id="tab-inf-cuadros" role="tab" aria-controls="panel-inf-cuadros" aria-selected="false" data-grupo="informe" data-panel="panel-inf-cuadros" data-etiqueta="Cuadros técnicos" onclick="activarPanelAgrupado('informe','panel-inf-cuadros',this)">
+    <span class="agrup-num">02</span><span class="agrup-txt"><b>Cuadros técnicos</b><small>Metrados y valorización final</small></span>
+  </button>
+  <button type="button" class="agrup-tab" id="tab-inf-almacen" role="tab" aria-controls="panel-inf-almacen" aria-selected="false" data-grupo="informe" data-panel="panel-inf-almacen" data-etiqueta="Almacén y caja chica" onclick="activarPanelAgrupado('informe','panel-inf-almacen',this)">
+    <span class="agrup-num">03</span><span class="agrup-txt"><b>Almacén y caja chica</b><small>Cuadros 7 a 10</small></span>
+  </button>
+  <button type="button" class="agrup-tab" id="tab-inf-doc" role="tab" aria-controls="panel-inf-doc" aria-selected="false" data-grupo="informe" data-panel="panel-inf-doc" data-etiqueta="Documentación y cierre" onclick="activarPanelAgrupado('informe','panel-inf-doc',this)">
+    <span class="agrup-num">04</span><span class="agrup-txt"><b>Documentación y cierre</b><small>20 documentos y conclusiones</small></span>
+  </button>
+</div>
+
+<div id="panel-inf-memoria" class="agrup-panel" data-grupo="informe" role="tabpanel" aria-labelledby="tab-inf-memoria">
 {# ===================== MEMORIA DESCRIPTIVA ===================== #}
 <div class="card">
   <div class="card-head"><h2><i class="bi bi-journal-text"></i> Memoria Descriptiva</h2></div>
@@ -144,7 +164,9 @@
   <div class="card-head"><h2><i class="bi bi-list-check"></i> Especificaciones Técnicas de Partidas Realmente Ejecutadas</h2></div>
   {% if I and I.desarrollo %}<div class="sec-texto">{{ I.desarrollo }}</div>{% else %}<div class="sec-texto">(Detallar las especificaciones técnicas de las partidas realmente ejecutadas: mayores metrados, deductivos y obras nuevas.)</div>{% endif %}
 </div>
+</div>
 
+<div id="panel-inf-cuadros" class="agrup-panel" data-grupo="informe" role="tabpanel" aria-labelledby="tab-inf-cuadros" hidden>
 {# ===================== CUADROS TÉCNICOS ===================== #}
 <div class="card">
   <div class="card-head"><h2><i class="bi bi-clipboard-data"></i> Cuadros Técnicos de la Ejecución Real de la Obra</h2></div>
@@ -254,7 +276,9 @@
     </table>
   </div>
 </div>
+</div>
 
+<div id="panel-inf-almacen" class="agrup-panel" data-grupo="informe" role="tabpanel" aria-labelledby="tab-inf-almacen" hidden>
 {# ===================== CUADROS DE ALMACÉN (7-9) ===================== #}
 <div class="card">
   <div class="card-head"><h2><i class="bi bi-box-seam"></i> Cuadros Técnicos — Almacenes</h2></div>
@@ -386,13 +410,15 @@
   </div>
   <div class="note"><i class="bi bi-info-circle"></i> Se adjunta el cuadro de utilización de rendiciones de fondos para pagos en efectivo (caja chica) con los comprobantes sustentatorios.</div>
 </div>
+</div>
 
+<div id="panel-inf-doc" class="agrup-panel" data-grupo="informe" role="tabpanel" aria-labelledby="tab-inf-doc" hidden>
 {# ===================== DOCUMENTACIÓN ===================== #}
 <div class="card">
   <div class="card-head between">
     <h2><i class="bi bi-folder2-open"></i> Documentación Técnica Financiera y Administrativa de la Obra</h2>
     <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
-      <span id="docs-auto-status" style="font-size:12px; font-weight:600; color:#16a34a; transition:opacity .3s ease;"></span>
+      <span id="docs-auto-status" aria-live="polite" style="font-size:12px; font-weight:600; color:#16a34a; transition:opacity .3s ease;"></span>
       <span class="doc-badge" id="docs-counter">
         <i class="bi bi-check2-circle"></i> <span id="docs-count-num">{{ indices_sel|length }}</span> de {{ DOCUMENTOS|length }} adjuntados
       </span>
@@ -445,6 +471,7 @@
   <div class="sub-bloque">Recomendaciones</div>
   <div class="sec-texto">{{ I.recomendaciones if I and I.recomendaciones else '-' }}</div>
   <div class="note"><i class="bi bi-info-circle"></i> El Informe Final de la Obra deberá estar visada en todos los folios por el residente y el supervisor o inspector de la obra.</div>
+</div>
 </div>
 
 <script>

@@ -2,7 +2,7 @@
   <table class="tabla">
     <colgroup>
       <col style="width:4%"><col style="width:7%"><col style="width:6%"><col style="width:5%"><col style="width:5%">
-      <col style="width:18%"><col style="width:32%"><col style="width:4%"><col style="width:6%"><col style="width:7%"><col style="width:8%">
+      <col style="width:18%"><col style="width:30%"><col style="width:4%"><col style="width:6%"><col style="width:7%"><col style="width:8%">
     </colgroup>
     <thead>
       <tr>
@@ -19,7 +19,7 @@
       {% for f in s.filas %}
       <tr>
         <td class="ctr">{{ f.prov_num if f.prov_first else '' }}</td>
-        <td>{{ f.fecha if f.prov_first else '' }}</td>
+        <td class="fecha">{{ f.fecha if f.prov_first else '' }}</td>
         <td>{{ f.siaf if f.prov_first else '' }}</td>
         <td class="ctr">{{ f.tipo_doc if f.prov_first else '' }}</td>
         <td class="ctr">{{ f.num_doc if f.prov_first else '' }}</td>

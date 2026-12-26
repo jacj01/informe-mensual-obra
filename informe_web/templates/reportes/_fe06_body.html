@@ -9,6 +9,7 @@
       <div class="titulo">Cuadro Comparativo Presupuesto Analitico Aprobado y Ejecutado</div>
       <div class="subtitulo">PERIODO: {{ MESES[mes-1] }} - {{ anio }}</div>
     </div>
+    <div class="enc-der"><div class="num-doc">FE-06</div></div>
   </div>
   <div class="info-grid">
     <div class="info-item info-ancho"><span class="info-label">Proyecto</span><span class="info-val">{{ p.nombre or '' }}</span></div>
@@ -32,7 +33,7 @@
       <tr>
         <th rowspan="2" style="min-width:48px">Especif. de gasto</th>
         <th rowspan="2" class="dt" style="min-width:90px">Detalle</th>
-        <th rowspan="2" class="num" style="min-width:44px">Exp. Tecnico</th>
+        <th rowspan="2" class="num" style="min-width:44px">Exp. Técnico</th>
         {% if p.incluir_anios_anteriores %}
         {% for yr in anios_ant %}
         <th rowspan="2" class="num" style="min-width:40px">{{ yr }}</th>

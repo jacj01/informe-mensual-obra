@@ -10,7 +10,7 @@
   <div class="card-head between">
     <h2><i class="bi {{ icono }}"></i> {{ titulo }} - {{ MESES[mes-1] }} {{ anio }}</h2>
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-      <span class="badge badge-blue">{{ lista|length }} registros</span>
+      <span class="badge badge-blue">{{ lista|length }} registro{{ 's' if lista|length != 1 }}</span>
       <button type="button" class="dev-label {{ 'on' if devengado }}"
               title="Devengar la planilla: abre el formulario de devengado (gasto PLLA en Manifiesto, FE-05 y FE-06)"
               onclick="return abrirModal('{{ url_for('tareo_devengar', mes=mes, anio=anio, tipo=tipo) }}')">
@@ -19,7 +19,7 @@
       <button type="button" class="btn btn-outline" {% if devengado %}disabled title="La planilla ya está devengada. No se puede modificar el tareo."{% else %}onclick="alternarTodos(this.closest('.card'))" title="Marcar o desmarcar todos los días de todos los trabajadores"{% endif %}>
         <i class="bi bi-check2-all"></i> Marcar todos
       </button>
-      <a class="btn btn-primary" href="{{ url_for('tareo_imprimir', mes=mes, anio=anio, tipo=tipo) }}" target="_blank" title="Imprimir {{ titulo }}"><i class="bi bi-printer"></i> Imprimir</a>
+      <a class="btn btn-primary" href="{{ url_for('tareo_imprimir', mes=mes, anio=anio, tipo=tipo) }}" target="_blank" rel="noopener noreferrer" title="Imprimir {{ titulo }}"><i class="bi bi-printer"></i> Imprimir</a>
       <button type="button" class="btn btn-gold" {% if devengado %}disabled title="La planilla ya está devengada. No se puede agregar trabajadores al tareo."{% else %}onclick="return abrirModal('{{ url_for('trabajador_nuevo', tipo=tipo) }}')"{% endif %}>
         <i class="bi bi-person-plus"></i> {{ boton }}
       </button>
@@ -92,7 +92,7 @@
             <td class="tareo-sum td-trabajados" data-role="trabajados">0</td>
             <td class="tareo-sum td-domingos" data-role="domingos">0</td>
             <td class="tareo-sum td-feriados" data-role="feriados">0</td>
-            <td class="tareo-sum td-total" data-role="total">0</td>
+            <td class="tareo-sum td-total" data-role="total" aria-live="polite">0</td>
             <td class="row-actions">
               {% if devengado %}
               <button type="button" class="icon-btn" disabled title="La planilla ya está devengada. No se puede modificar el tareo." aria-label="Editar trabajador">
@@ -146,7 +146,7 @@
             <td class="rs-dia" data-dia="{{ d.dia }}">{{ r.por_dia[d.dia - 1] }}</td>
             {% endfor %}
             <td></td><td></td><td></td>
-            <td class="rs-total" data-role="total">{{ r.por_dia|sum }}</td>
+            <td class="rs-total" data-role="total" aria-live="polite">{{ r.por_dia|sum }}</td>
             <td></td>
           </tr>
           {% endfor %}
@@ -157,7 +157,7 @@
             <td class="rs-dia" data-dia="{{ d.dia }}">{{ total_dias[d.dia - 1] }}</td>
             {% endfor %}
             <td></td><td></td><td></td>
-            <td class="rs-total" data-role="total">{{ total_dias|sum }}</td>
+            <td class="rs-total" data-role="total" aria-live="polite">{{ total_dias|sum }}</td>
             <td></td>
           </tr>
           {% endif %}
@@ -283,7 +283,7 @@
 
   function alternarTodos(card) {
     if (card && card.classList && card.classList.contains('is-devengado')) {
-      alert('La planilla ya está devengada. No se puede modificar el tareo.');
+      mostrarToast('error', 'La planilla ya está devengada. No se puede modificar el tareo.');
       return;
     }
     var cbs = card.querySelectorAll('.cb-dia:not(.cb-domingo):not(:disabled)');
@@ -414,7 +414,7 @@
   // Restaurar la pestaña tras recargar/guardar: usa el parámetro ?tab= de la
   // URL (asignado por history.replaceState) o el último tab en sessionStorage.
   var tabInicial = new URL(window.location.href).searchParams.get('tab') ||
-                   sessionStorage.getItem('tareoTabActivo');
+                   null; // inicia siempre en la primera pestaña si no hay ?tab=
   if (tabInicial) activarTabTareo(tabInicial);
 </script>
 {% endblock %}

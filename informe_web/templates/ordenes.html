@@ -142,7 +142,7 @@
         <col style="width:60px">
         <col style="width:70px">
         <col style="width:80px">
-        <col style="width:36px">
+        <col style="width:72px">
       </colgroup>
       <thead>
         <tr>
@@ -189,8 +189,8 @@
       <div class="card-head between">
         <h2><i class="bi bi-bag-check"></i> Órdenes de Compra - {{ MESES[mes-1] }} {{ anio }}</h2>
         <div style="display:flex;align-items:center;gap:10px">
-          <a class="btn btn-print" href="{{ url_for('ordenes_imprimir') }}" target="_blank" title="Imprimir informe general de todas las órdenes registradas (O/C y O/S)"><i class="bi bi-printer"></i> Informe de órdenes</a>
-          <input type="text" id="searchOC" placeholder="Buscar por O/C..." 
+          <a class="btn btn-print" href="{{ url_for('ordenes_imprimir') }}" target="_blank" rel="noopener noreferrer" title="Imprimir informe general de todas las órdenes registradas (O/C y O/S)"><i class="bi bi-printer"></i> Informe de órdenes</a>
+          <input type="text" id="searchOC" placeholder="Buscar por O/C..." aria-label="Buscar orden de compra"
                  style="padding:6px 12px;border:1px solid var(--borde);border-radius:8px;font-size:13px;width:200px"
                  oninput="filtrarOrdenes('oc')">
           <span class="badge badge-blue">{{ compras|length }} órdenes</span>
@@ -219,8 +219,8 @@
       <div class="card-head between">
         <h2><i class="bi bi-bag-check"></i> Órdenes de Servicio - {{ MESES[mes-1] }} {{ anio }}</h2>
         <div style="display:flex;align-items:center;gap:10px">
-          <a class="btn btn-print" href="{{ url_for('ordenes_imprimir') }}" target="_blank" title="Imprimir informe general de todas las órdenes registradas (O/C y O/S)"><i class="bi bi-printer"></i> Informe de órdenes</a>
-          <input type="text" id="searchOS" placeholder="Buscar por O/S..." 
+          <a class="btn btn-print" href="{{ url_for('ordenes_imprimir') }}" target="_blank" rel="noopener noreferrer" title="Imprimir informe general de todas las órdenes registradas (O/C y O/S)"><i class="bi bi-printer"></i> Informe de órdenes</a>
+          <input type="text" id="searchOS" placeholder="Buscar por O/S..." aria-label="Buscar orden de servicio"
                  style="padding:6px 12px;border:1px solid var(--borde);border-radius:8px;font-size:13px;width:200px"
                  oninput="filtrarOrdenes('os')">
           <span class="badge badge-blue">{{ servicios|length }} órdenes</span>
@@ -250,11 +250,11 @@
       <div class="card-head between">
         <h2><i class="bi bi-bag-check"></i> Otros registros - {{ MESES[mes-1] }} {{ anio }}</h2>
         <div style="display:flex;align-items:center;gap:10px">
-          <a class="btn btn-print" href="{{ url_for('ordenes_imprimir') }}" target="_blank" title="Imprimir informe general de todas las órdenes registradas (O/C y O/S)"><i class="bi bi-printer"></i> Informe de órdenes</a>
-          <input type="text" id="searchOT" placeholder="Buscar..." 
+          <a class="btn btn-print" href="{{ url_for('ordenes_imprimir') }}" target="_blank" rel="noopener noreferrer" title="Imprimir informe general de todas las órdenes registradas (O/C y O/S)"><i class="bi bi-printer"></i> Informe de órdenes</a>
+          <input type="text" id="searchOT" placeholder="Buscar..." aria-label="Buscar orden"
                  style="padding:6px 12px;border:1px solid var(--borde);border-radius:8px;font-size:13px;width:200px"
                  oninput="filtrarOrdenes('ot')">
-          <span class="badge badge-blue">{{ otros_gastos|length }} registros</span>
+          <span class="badge badge-blue">{{ otros_gastos|length }} registro{{ 's' if otros_gastos|length != 1 }}</span>
         </div>
       </div>
 
@@ -336,24 +336,25 @@ function mostrarModalDevengado(ordenId) {
   var existing = document.getElementById('modal-devengado');
   if (existing) existing.remove();
   var today = new Date().toISOString().split('T')[0];
-  var html = '<div id="modal-devengado" class="modal" style="display:flex">' +
-    '<div class="modal-bg" onclick="cerrarModalDevengado(false)"></div>' +
-    '<div class="modal-box" style="max-width:440px">' +
-    '<div class="modal-head"><h3><i class="bi bi-check-circle"></i> Registrar Devengado</h3>' +
-    '<button class="modal-close" onclick="cerrarModalDevengado(false)" aria-label="Cerrar">&times;</button></div>' +
-    '<div style="padding:18px 20px">' +
-    '<p style="margin:0 0 14px;font-size:13px;color:var(--texto2)">Ingrese los datos del devengado para esta orden:</p>' +
+  var html = '<div id="modal-devengado" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-devengado-title"' +
+    ' onclick="if (event.target === this) cerrarModalDevengado(false)">' +
+    '<div class="modal-pub" role="document" style="max-width:440px">' +
+    '<div class="modal-head"><h3 id="modal-devengado-title"><i class="bi bi-check-circle"></i> Registrar Devengado</h3>' +
+    '<button type="button" class="modal-close" onclick="cerrarModalDevengado(false)" aria-label="Cerrar">&times;</button></div>' +
+    '<div class="modal-body">' +
+    '<p class="modal-help">Ingrese los datos del devengado para esta orden:</p>' +
     '<div class="form-grid" style="grid-template-columns:1fr">' +
-    '<div class="field"><label>N° Nota de Pago</label>' +
+    '<div class="field"><label for="dev-nota-pago">N° Nota de Pago</label>' +
     '<input type="text" id="dev-nota-pago" placeholder="Ej.: NP-2026-001" style="width:100%"></div>' +
-    '<div class="field"><label>Fecha de Devengado</label>' +
+    '<div class="field"><label for="dev-fecha">Fecha de Devengado</label>' +
     '<input type="date" id="dev-fecha" value="' + today + '" style="width:100%"></div>' +
     '</div></div>' +
     '<div class="modal-foot">' +
-    '<button class="btn btn-primary" onclick="confirmarDevengado(' + ordenId + ')"><i class="bi bi-check2-circle"></i> Aceptar</button>' +
-    '<button class="btn btn-outline" onclick="cerrarModalDevengado(false)">Cancelar</button>' +
+    '<button type="button" class="btn btn-primary" onclick="confirmarDevengado(' + ordenId + ')"><i class="bi bi-check2-circle"></i> Aceptar</button>' +
+    '<button type="button" class="btn btn-outline" onclick="cerrarModalDevengado(false)">Cancelar</button>' +
     '</div></div></div>';
   document.body.insertAdjacentHTML('beforeend', html);
+  window.abrirDialogo(document.getElementById('modal-devengado'), '#dev-nota-pago');
 }
 
 function confirmarDevengado(ordenId) {
@@ -367,6 +368,8 @@ function confirmarDevengado(ordenId) {
     mostrarToast('error', 'Ingrese la fecha de devengado.');
     return;
   }
+  var modal = document.getElementById('modal-devengado');
+  if (modal) { window.cerrarDialogo(modal); modal.remove(); }
   var form = document.querySelector('form[data-dev-id="' + ordenId + '"]');
   if (!form) return;
   var inputNota = document.createElement('input');
@@ -387,7 +390,7 @@ function confirmarDevengado(ordenId) {
 
 function cerrarModalDevengado(acepto) {
   var m = document.getElementById('modal-devengado');
-  if (m) m.remove();
+  if (m) { window.cerrarDialogo(m); m.remove(); }
   if (!acepto) {
     document.querySelectorAll('.dev-form').forEach(function(f) {
       var cb = f.querySelector('input[type="checkbox"]');
@@ -404,25 +407,28 @@ function mostrarConfirmacionDesdevengar(ordenId) {
   cb.checked = true;
   var existing = document.getElementById('modal-desdevengar');
   if (existing) existing.remove();
-  var html = '<div id="modal-desdevengar" class="modal" style="display:flex">' +
-    '<div class="modal-bg" onclick="cerrarModalDesdevengar(false, ' + ordenId + ')"></div>' +
-    '<div class="modal-box" style="max-width:420px">' +
-    '<div class="modal-head"><h3><i class="bi bi-exclamation-triangle"></i> Quitar Devengado</h3>' +
-    '<button class="modal-close" onclick="cerrarModalDesdevengar(false, ' + ordenId + ')" aria-label="Cerrar">&times;</button></div>' +
-    '<div style="padding:18px 20px">' +
+  var html = '<div id="modal-desdevengar" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-desdevengar-title"' +
+    ' onclick="if (event.target === this) cerrarModalDesdevengar(false, ' + ordenId + ')">' +
+    '<div class="modal-pub" role="document" style="max-width:420px">' +
+    '<div class="modal-head"><h3 id="modal-desdevengar-title"><i class="bi bi-exclamation-triangle"></i> Quitar Devengado</h3>' +
+    '<button type="button" class="modal-close" onclick="cerrarModalDesdevengar(false, ' + ordenId + ')" aria-label="Cerrar">&times;</button></div>' +
+    '<div class="modal-body">' +
     '<p style="margin:0;font-size:13.5px;color:var(--texto)">¿Está seguro de quitar el estado de <b>DEVENGADO</b> de esta orden?</p>' +
     '<p style="margin:8px 0 0;font-size:12px;color:var(--texto2)">Se eliminarán los datos de Nota de Pago y fecha asociados.</p>' +
     '</div>' +
     '<div class="modal-foot">' +
-    '<button class="btn btn-red" onclick="confirmarDesdevengar(' + ordenId + ')"><i class="bi bi-x-circle"></i> Sí, quitar devengado</button>' +
-    '<button class="btn btn-outline" onclick="cerrarModalDesdevengar(false, ' + ordenId + ')">Cancelar</button>' +
+    '<button type="button" class="btn btn-red" onclick="confirmarDesdevengar(' + ordenId + ')"><i class="bi bi-x-circle"></i> Sí, quitar devengado</button>' +
+    '<button type="button" class="btn btn-outline" onclick="cerrarModalDesdevengar(false, ' + ordenId + ')">Cancelar</button>' +
     '</div></div></div>';
   document.body.insertAdjacentHTML('beforeend', html);
+  var dialogo = document.getElementById('modal-desdevengar');
+  dialogo.setAttribute('data-orden-id', ordenId);
+  window.abrirDialogo(dialogo, '.modal-close');
 }
 
 function cerrarModalDesdevengar(acepto, ordenId) {
   var m = document.getElementById('modal-desdevengar');
-  if (m) m.remove();
+  if (m) { window.cerrarDialogo(m); m.remove(); }
   if (!acepto) {
     var form = document.querySelector('form[data-dev-id="' + ordenId + '"]');
     var cb = form ? form.querySelector('input[type="checkbox"]') : null;
@@ -432,7 +438,7 @@ function cerrarModalDesdevengar(acepto, ordenId) {
 
 function confirmarDesdevengar(ordenId) {
   var m = document.getElementById('modal-desdevengar');
-  if (m) m.remove();
+  if (m) { window.cerrarDialogo(m); m.remove(); }
   var form = document.querySelector('form[data-dev-id="' + ordenId + '"]');
   if (!form) return;
   var cb = form.querySelector('input[type="checkbox"]');
@@ -440,6 +446,17 @@ function confirmarDesdevengar(ordenId) {
   guardarScrollY();
   form.submit();
 }
+
+// Escape cierra los diálogos de devengado sin llegar al manejador global de base.html.
+document.addEventListener('keydown', function (e) {
+  if (e.key !== 'Escape') return;
+  var dlg = document.querySelector('.modal-overlay.active[id="modal-devengado"], .modal-overlay.active[id="modal-desdevengar"]');
+  if (!dlg) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (dlg.id === 'modal-devengado') cerrarModalDevengado(false);
+  else cerrarModalDesdevengar(false, dlg.getAttribute('data-orden-id'));
+}, true);
 
 // Bloqueo de borrado para ordenes/materiales bloqueados
 document.addEventListener('submit', function (e) {

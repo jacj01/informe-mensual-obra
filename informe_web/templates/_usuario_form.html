@@ -20,15 +20,25 @@
       </div>
       <div class="field">
         <label for="rol">Rol</label>
-        <select name="rol" id="rol" {{ 'disabled' if es_cuenta_propia and not es_super }}>
+        <select name="rol" id="rol" {{ 'disabled' if u.rol == 'Super Usuario' or (es_cuenta_propia and not es_super) }}>
+          {% if u.rol == 'Super Usuario' %}
+          <option value="Super Usuario" selected>Cuenta de gestión</option>
+          {% else %}
           <option value="Usuario" {{ 'selected' if u.rol == 'Usuario' }}>Usuario</option>
-          {% if es_super or (es_cuenta_propia and u.rol in ('Administrador', 'Super Usuario')) %}
-          <option value="Administrador" {{ 'selected' if u.rol in ('Administrador', 'Super Usuario') }}>Administrador</option>
+          {% if es_super or (es_cuenta_propia and u.rol == 'Administrador') %}
+          <option value="Administrador" {{ 'selected' if u.rol == 'Administrador' }}>Administrador</option>
+          {% endif %}
           {% endif %}
         </select>
-        {% if es_cuenta_propia and not es_super %}
+        {% if es_super and u.rol != 'Super Usuario' %}
+        <div class="field-hint">Desde la cuenta de gestión cree cuentas <b>Administrador</b>. Los operadores (rol Usuario) se crean dentro de la cuenta de cada Administrador.</div>
+        {% endif %}
+        {% if u.rol == 'Super Usuario' %}
+        <input type="hidden" name="rol" value="Super Usuario">
+        <div class="field-hint">Cuenta de gestión del sistema (rol exclusivo de administración).</div>
+        {% elif es_cuenta_propia and not es_super %}
         <input type="hidden" name="rol" value="{{ u.rol }}">
-        <div class="field-hint">No puede cambiar su propio rol. Solo el Administrador (Cuenta Principal) puede hacerlo.</div>
+        <div class="field-hint">No puede cambiar su propio rol. Solo la cuenta de gestión puede hacerlo.</div>
         {% endif %}
       </div>
       <div class="field">

@@ -23,6 +23,58 @@
 .r-fe05 table.tabla td.ctr, .r-fe05 table.tabla th.ctr,
 .r-fe06 table.tabla td.ctr, .r-fe06 table.tabla th.ctr { text-align: center; }
 
+/* Mismo acabado que el resto de hojas: separadores en cabecera/totales y
+   esquinas redondeadas, también cuando el reporte se incrusta en el Informe Final. */
+:is(.r-manifiesto, .r-fe05, .r-fe06) table.tabla {
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 0;
+  outline: .6px solid var(--borde);
+  outline-offset: -.6px;
+  border-radius: 6px;
+  --sep-claro: rgba(255, 255, 255, .45);
+  --sep-oscuro: rgba(30, 58, 95, .32);
+}
+:is(.r-manifiesto, .r-fe05, .r-fe06) table.tabla th,
+:is(.r-manifiesto, .r-fe05, .r-fe06) table.tabla td {
+  border: 0;
+  border-right: .6px solid var(--borde);
+  border-bottom: .6px solid var(--borde);
+}
+:is(.r-manifiesto, .r-fe05, .r-fe06) table.tabla thead th {
+  --sep: var(--sep-claro);
+  border-right: .6px solid var(--sep);
+  border-bottom: 2px solid var(--sep);
+}
+:is(.r-manifiesto, .r-fe05, .r-fe06) table.tabla thead tr:not(:first-child) th { --sep: var(--sep-oscuro); }
+:is(.r-manifiesto, .r-fe05, .r-fe06) table.tabla tr.fila-total td,
+:is(.r-manifiesto, .r-fe05, .r-fe06) table.tabla tr.row-total td {
+  border-top: 2px solid var(--oro);
+  border-right-color: var(--sep-claro);
+}
+:is(.r-manifiesto, .r-fe05, .r-fe06) table.tabla tr > :last-child { border-right: 0; }
+:is(.r-manifiesto, .r-fe05, .r-fe06) table.tabla tbody tr:last-child > td,
+:is(.r-manifiesto, .r-fe05, .r-fe06) table.tabla tfoot tr:last-child > td { border-bottom: 0; }
+:is(.r-manifiesto, .r-fe05, .r-fe06) table.tabla thead th:first-child { border-top-left-radius: 6px; }
+:is(.r-manifiesto, .r-fe05, .r-fe06) table.tabla thead th:last-child { border-top-right-radius: 6px; }
+:is(.r-manifiesto, .r-fe05, .r-fe06) table.tabla tbody tr:last-child td:first-child,
+:is(.r-manifiesto, .r-fe05, .r-fe06) table.tabla tfoot tr:last-child td:first-child { border-bottom-left-radius: 6px; }
+:is(.r-manifiesto, .r-fe05, .r-fe06) table.tabla tbody tr:last-child td:last-child,
+:is(.r-manifiesto, .r-fe05, .r-fe06) table.tabla tfoot tr:last-child td:last-child { border-bottom-right-radius: 6px; }
+/* El total de FE-06 es claro: separador oscuro para que no desaparezca. */
+.r-fe06 #tabla_fe06 tr.row-total td { border-right-color: var(--sep-oscuro); }
+/* Cuadros resumen de FE-06 (tablas sin clase .tabla). */
+.r-fe06 .resumen-box table { border-collapse: separate; border-spacing: 0; border: 0; outline: .6px solid var(--borde); outline-offset: -.6px; border-radius: 6px; }
+.r-fe06 .resumen-box th, .r-fe06 .resumen-box td { border: 0; border-right: .6px solid var(--borde); border-bottom: .6px solid var(--borde); }
+.r-fe06 .resumen-box thead th { border-right-color: var(--sep-claro); border-bottom-color: var(--sep-claro); }
+.r-fe06 .resumen-box tr > :last-child { border-right: 0; }
+.r-fe06 .resumen-box tbody tr:last-child > *,
+.r-fe06 .resumen-box tfoot tr:last-child > * { border-bottom: 0; }
+.r-fe06 .resumen-box thead th:first-child { border-top-left-radius: 6px; }
+.r-fe06 .resumen-box thead th:last-child { border-top-right-radius: 6px; }
+.r-fe06 .resumen-box tr:last-child > :first-child { border-bottom-left-radius: 6px; }
+.r-fe06 .resumen-box tr:last-child > :last-child { border-bottom-right-radius: 6px; }
+
 /* ---------- Base de firmas ---------- */
 .r-manifiesto .firmas, .r-fe05 .firmas { display: flex; justify-content: space-between; gap: 8%; padding: 4px 4% 0; }
 .r-manifiesto .firma .linea, .r-fe05 .firma .linea { border-top: 1.2px solid var(--azul); width: 88%; margin: 0 auto 3px; }
@@ -41,6 +93,9 @@
 .r-manifiesto table.tabla td:nth-child(7) { min-width: 260px; white-space: normal; word-break: break-word; overflow-wrap: anywhere; }
 .r-manifiesto table.tabla td.num, .r-manifiesto table.tabla th.num { white-space: nowrap; }
 .r-manifiesto table.tabla td { white-space: normal; word-break: break-word; overflow-wrap: anywhere; }
+/* La fecha debe permanecer en una sola línea; el autofit mide el ancho natural
+   de la columna y lo asigna completo (Igual que FE-05 con celdas .ctr). */
+.r-manifiesto table.tabla td.fecha { white-space: nowrap; word-break: normal; overflow-wrap: normal; }
 .r-manifiesto table.tabla th { white-space: normal; }
 
 /* ---------- FE-05 Ejecución Presupuestal Mensual ---------- */
@@ -104,3 +159,44 @@
   .r-fe06 .encabezado, .r-fe06 .info-grid, .r-fe06 .responsables, .r-fe06 .fila-total, .r-fe06 .row-total, .r-fe06 .resumen-grid { page-break-inside: avoid; }
   .r-fe06 table.tabla { page-break-inside: avoid; }
 }
+
+/* ---------- Separadores finales (máxima prioridad) ----------
+   Va al final del archivo para que ninguna regla posterior de color de
+   borde apague las líneas divisoras de cabeceras y totales. */
+.hoja :is(.r-manifiesto, .r-fe05, .r-fe06) table.tabla thead th {
+  --sep: var(--sep-claro);
+  border-right: .6px solid var(--sep);
+  border-bottom: 2px solid var(--sep);
+}
+.hoja :is(.r-manifiesto, .r-fe05, .r-fe06) table.tabla tr.fila-total td,
+.hoja :is(.r-manifiesto, .r-fe05, .r-fe06) table.tabla tr.row-total td {
+  border-top: 2px solid var(--oro);
+  border-right-color: var(--sep-claro);
+}
+.hoja .r-fe06 #tabla_fe06 tr.row-total td {
+  border-top: 2px solid var(--oro);
+  border-right-color: var(--sep-claro);
+}
+.hoja .r-fe06 .resumen-box table {
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 0;
+  outline: .6px solid var(--borde);
+  outline-offset: -.6px;
+  --sep-claro: rgba(255, 255, 255, .45);
+  --sep-oscuro: rgba(30, 58, 95, .32);
+}
+.hoja .r-fe06 .resumen-box th,
+.hoja .r-fe06 .resumen-box td {
+  border: 0;
+  border-right: .6px solid var(--borde);
+  border-bottom: .6px solid var(--borde);
+}
+.hoja .r-fe06 .resumen-box thead th {
+  --sep: var(--sep-claro);
+  border-right-color: var(--sep);
+  border-bottom: 2px solid var(--sep);
+}
+.hoja .r-fe06 .resumen-box tr > :last-child { border-right: 0; }
+.hoja .r-fe06 .resumen-box tbody tr:last-child > *,
+.r-fe06 .resumen-box tfoot tr:last-child > * { border-bottom: 0; }

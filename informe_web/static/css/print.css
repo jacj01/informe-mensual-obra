@@ -9,14 +9,18 @@
   --azul: #1E3A5F;
   --azul-osc: #162D45;
   --azul-claro: #2C527A;
+  --azul-tinta: #162D45;
+  --azul-rgb: 30, 58, 95;
   --oro: #C9A227;
   --verde: #1B5E20;
   --rojo: #C62828;
   --bg: #F8FAFC;
+  --bg-tarjeta: #EEF3F8;
   --texto: #0F172A;
-  --texto2: #64748B;
-  --borde: #CBD5E1;
-  --radio-sm: 4px;
+  --texto2: #475569;
+  --borde: #B7C3D0;
+  --borde-suave: #DCE3EC;
+  --radio-sm: 5px;
 }
 
 /* ---------- Hoja A4 horizontal ----------
@@ -29,9 +33,12 @@
   width: 297mm; min-height: 210mm;
   margin: 14px auto;
   background: #fff;
+  color: var(--texto);
   padding: 19.1mm 17.8mm;
-  box-shadow: 0 10px 40px rgba(30,58,95,.12);
+  box-shadow: 0 14px 48px rgba(15,23,42,.16);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 /* ---------- Barra de acciones (solo pantalla) ---------- */
@@ -54,7 +61,16 @@
 .toolbar a.btn-excel { font: inherit; font-weight: 700; font-size: 9.5pt; padding: 8px 16px; border-radius: var(--radio-sm); text-decoration: none; cursor: pointer; color: #fff; background: #1a7a3a; box-shadow: 0 2px 6px rgba(0,0,0,.2); }
 
 /* ---------- Encabezado oficial ---------- */
-.encabezado { display: flex; gap: 10px; align-items: flex-start; border-bottom: 3px solid var(--azul-claro); padding-bottom: 6px; margin-bottom: 10px; }
+.encabezado {
+  display: flex; gap: 10px; align-items: flex-start;
+  border: .6px solid var(--borde);
+  border-top: 4px solid var(--azul);
+  border-radius: 6px;
+  background: #fff;
+  padding: 8px 10px 7px;
+  margin-bottom: 10px;
+  box-shadow: 0 2px 0 rgba(201, 162, 39, .6);
+}
 .logo-box {
   width: 60px; height: 60px; flex: 0 0 60px;
   display: flex; align-items: center; justify-content: center;
@@ -62,48 +78,119 @@
 .logo-box img { max-width: 56px; max-height: 56px; }
 .logo-box .sin-logo { font-size: 6pt; text-align: center; color: var(--texto2); line-height: 1.2; }
 .enc-cen { flex: 1; text-align: center; }
-.entidad { font-size: 9.5pt; font-weight: 700; color: var(--azul-osc); text-transform: uppercase; letter-spacing: .4px; overflow-wrap: anywhere; }
-.entidad-sub { font-size: 8pt; color: var(--texto2); margin-top: 1px; overflow-wrap: anywhere; }
-.titulo { font-size: 14pt; font-weight: 800; color: var(--azul); letter-spacing: 1px; margin-top: 5px; text-transform: uppercase; overflow-wrap: anywhere; }
-.subtitulo { font-size: 8.5pt; font-weight: 700; color: var(--azul-osc); margin-top: 2px; letter-spacing: .5px; overflow-wrap: anywhere; }
+.entidad { font-size: 9.5pt; font-weight: 800; color: var(--azul-osc); text-transform: uppercase; letter-spacing: .6px; overflow-wrap: anywhere; }
+.entidad-sub { font-size: 8pt; font-weight: 500; color: var(--texto2); margin-top: 1px; overflow-wrap: anywhere; }
+.titulo { font-size: 14pt; font-weight: 800; color: var(--azul-osc); letter-spacing: 1.1px; margin-top: 5px; text-transform: uppercase; overflow-wrap: anywhere; }
+.subtitulo { font-size: 8.5pt; font-weight: 800; color: var(--azul); margin-top: 2px; letter-spacing: .6px; overflow-wrap: anywhere; }
 .enc-der { width: 150px; text-align: right; font-size: 8pt; overflow-wrap: anywhere; }
-.periodo { margin-top: 5px; font-weight: 700; color: var(--azul); font-size: 8.5pt; }
-.num-doc { display: inline-block; border: 1.2px solid var(--azul); padding: 2px 8px; border-radius: 4px; font-weight: 700; color: var(--azul); overflow-wrap: anywhere; }
+.periodo { margin-top: 5px; font-weight: 800; color: var(--azul); font-size: 8.5pt; letter-spacing: .2px; }
+.num-doc {
+  display: inline-block; border: 0; border-radius: 999px;
+  padding: 3px 10px; background: var(--azul); color: #fff;
+  font-size: 7.4pt; font-weight: 800; letter-spacing: .7px;
+  box-shadow: 0 1px 0 rgba(15,23,42,.18); overflow-wrap: anywhere;
+}
 
 /* ---------- Datos generales ---------- */
 .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; margin: 4px 0 3px; }
-.info-item { display: flex; align-items: stretch; border: .6px solid var(--borde); border-radius: var(--radio-sm); overflow: hidden; }
+.info-item { display: flex; align-items: stretch; border: .6px solid var(--borde); border-radius: var(--radio-sm); overflow: hidden; background: #fff; }
 .info-label {
-  flex: 0 0 34%; background: var(--bg); color: var(--azul-osc);
-  font-weight: 700; font-size: 7.2pt; text-transform: uppercase;
+  flex: 0 0 34%; background: var(--bg-tarjeta); color: var(--azul-osc);
+  font-weight: 800; font-size: 7.2pt; text-transform: uppercase;
   padding: 1.5px 8px; border-right: .6px solid var(--borde);
   line-height: 1.2; display: flex; align-items: center;
 }
-.info-val { flex: 1; min-width: 0; padding: 1.5px 8px; font-size: 8.5pt; line-height: 1.28; overflow-wrap: anywhere; }
+.info-val { flex: 1; min-width: 0; padding: 1.5px 8px; font-size: 8.5pt; line-height: 1.28; color: var(--texto); background: #fff; overflow-wrap: anywhere; }
 .info-item.info-ancho { grid-column: 1 / -1; }
 
 /* ---------- Responsables ---------- */
 .responsables { display: flex; gap: 6px; margin: 3px 0 4px; }
 .resp-item { flex: 1; display: flex; border: .6px solid var(--borde); border-radius: var(--radio-sm); overflow: hidden; }
 .resp-label {
-  flex: 0 0 38%; background: var(--azul); color: #fff; font-weight: 700;
+  flex: 0 0 38%; background: var(--azul-osc); color: #fff; font-weight: 800;
   font-size: 6.8pt; text-transform: uppercase; padding: 1.5px 8px;
   line-height: 1.15; display: flex; align-items: center;
 }
-.resp-val { flex: 1; padding: 1.5px 8px; font-size: 8.5pt; line-height: 1.28; overflow-wrap: anywhere; }
+.resp-val { flex: 1; padding: 1.5px 8px; font-size: 8.5pt; line-height: 1.28; background: #FBFDFF; overflow-wrap: anywhere; }
 
 /* ---------- Tablas ---------- */
-table.tabla { width: 100%; border-collapse: collapse; }
-table.tabla th, table.tabla td { border: .6px solid var(--borde); padding: 3px 4px; font-size: 7.6pt; line-height: 1.4; overflow-wrap: anywhere; }
-table.tabla thead th {
-  background: var(--azul); color: #fff; font-weight: 700; text-align: center;
-  font-size: 7pt; text-transform: uppercase; letter-spacing: .2px; padding: 4.5px 4px;
+table.tabla { table-layout: fixed; box-sizing: border-box; width: 100%; border-collapse: collapse; border-color: var(--borde); }
+table.tabla th, table.tabla td { border: .6px solid var(--borde); padding: 3px 4px; font-size: 7.6pt; line-height: 1.4; color: var(--texto); overflow-wrap: anywhere; }
+.hoja table.tabla thead th {
+  background: var(--azul); color: #fff; font-weight: 800; text-align: center;
+  font-size: 7pt; text-transform: uppercase; letter-spacing: .35px; padding: 4.5px 4px;
+  border-color: var(--azul);
 }
-table.tabla td.num, table.tabla th.num { text-align: right; white-space: nowrap; }
+table.tabla tbody tr:nth-child(even):not(.fila-rubro):not(.fila-sub):not(.fila-total):not(.row-total):not(.fila-resumen):not(.fila-mes):not(.fe05-mes-tit) > td { background: #F8FBFE; }
+table.tabla td.num, table.tabla th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 table.tabla td.ctr { text-align: center; }
-.fila-rubro td { background: rgba(var(--azul-rgb), .12); color: var(--azul-osc); font-weight: 800; font-size: 8pt; text-transform: uppercase; letter-spacing: .3px; padding: 4px 5px; }
-.fila-sub td { background: var(--bg); font-weight: 700; font-size: 8pt; color: var(--azul-osc); }
-.fila-total td { background: var(--azul-osc); color: #fff; font-weight: 800; font-size: 9pt; }
+
+/* ---------- Cuadros: separadores, color y esquinas redondeadas ----------
+   Paleta única para todas las hojas: azul institucional en la cabecera,
+   oro como línea separadora y gris azulado en el cuerpo. Los totales
+   oscuros reciben el mismo separador para que el cuadro no se "desarme"
+   visualmente al final. */
+.hoja table.tabla {
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 0;
+  outline: .6px solid var(--borde);
+  outline-offset: -.6px;
+  border-radius: 6px;
+  --sep-claro: rgba(255, 255, 255, .45);
+  --sep-oscuro: rgba(30, 58, 95, .32);
+}
+/* Con bordes separados el borde exterior lo pone el cuadro; las celdas
+   solo dibujan las líneas derecha e inferior para no duplicar trazos. */
+.hoja table.tabla th,
+.hoja table.tabla td {
+  border: 0;
+  border-right: .6px solid var(--borde);
+  border-bottom: .6px solid var(--borde);
+}
+.hoja table.tabla thead th {
+  --sep: var(--sep-claro);
+  border-right: .6px solid var(--sep);
+  border-bottom: 2px solid var(--sep);
+}
+.hoja table.tabla thead tr:not(:first-child) th { --sep: var(--sep-oscuro); }
+.hoja table.tabla tr.fila-total td,
+.hoja table.tabla tr.row-total td {
+  border-top: 2px solid var(--oro);
+  border-right-color: var(--sep-claro);
+}
+.hoja table.tabla tr > :last-child { border-right: 0; }
+.hoja table.tabla tbody tr:last-child > td,
+.hoja table.tabla tfoot tr:last-child > td { border-bottom: 0; }
+.hoja table.tabla thead th:first-child { border-top-left-radius: 6px; }
+.hoja table.tabla thead th:last-child { border-top-right-radius: 6px; }
+.hoja table.tabla tbody tr:last-child td:first-child,
+.hoja table.tabla tfoot tr:last-child td:first-child { border-bottom-left-radius: 6px; }
+.hoja table.tabla tbody tr:last-child td:last-child,
+.hoja table.tabla tfoot tr:last-child td:last-child { border-bottom-right-radius: 6px; }
+
+/* Fichas de datos (Liquidación): mismo acabado, sin cabecera de columnas. */
+.hoja table.datos { border-collapse: separate; border-spacing: 0; border: 0; outline: .6px solid var(--borde); outline-offset: -.6px; border-radius: 6px; }
+.hoja table.datos td { border: 0; border-right: .6px solid var(--borde); border-bottom: .6px solid var(--borde); }
+.hoja table.datos tr > :last-child { border-right: 0; }
+.hoja table.datos tr:last-child > td { border-bottom: 0; }
+.hoja table.datos tr:first-child td:first-child { border-top-left-radius: 6px; }
+.hoja table.datos tr:first-child td:last-child { border-top-right-radius: 6px; }
+.hoja table.datos tr:last-child td:first-child { border-bottom-left-radius: 6px; }
+.hoja table.datos tr:last-child td:last-child { border-bottom-right-radius: 6px; }
+
+.fila-rubro td {
+  background: rgba(var(--azul-rgb), .14); background: color-mix(in srgb, var(--azul) 14%, #fff);
+  color: var(--azul-tinta); font-weight: 800; font-size: 8pt; text-transform: uppercase;
+  letter-spacing: .3px; padding: 4px 5px;
+}
+.fila-sub td { background: var(--bg-tarjeta); font-weight: 800; font-size: 8pt; color: var(--azul-tinta); }
+.fila-total td,
+.fila-total th,
+.row-total td,
+.row-total th {
+  background: var(--azul-osc); color: #fff !important; font-weight: 800; font-size: 9pt; border-color: var(--azul-osc);
+}
 
 /* Resumen de tareo en cuadro aparte (solo filas por cargo) */
 .tabla-resumen { margin-top: 4px; }
@@ -115,18 +202,68 @@ table.tabla td.ctr { text-align: center; }
 /* ---------- Firmas ---------- */
 .firmas { display: flex; justify-content: space-between; gap: 8%; margin-top: 64px; padding: 4px 4% 0; }
 .firma { flex: 1; text-align: center; }
-.firma .linea { border-top: 1.2px solid var(--azul); width: 88%; margin: 0 auto 3px; }
+.firma .linea { border-top: 1.4px solid var(--azul-osc); width: 88%; margin: 0 auto 3px; }
 .firma .nombres { min-height: 14px; line-height: 1.3; font-size: 8.5pt; font-weight: 700; color: var(--texto); overflow-wrap: anywhere; }
 .firma .cargo { font-size: 7.4pt; font-weight: 700; text-transform: uppercase; color: var(--azul-osc); margin-top: 3px; letter-spacing: .3px; }
 .firma .reg { font-size: 7pt; color: var(--texto2); margin-top: 2px; }
+
+/* Pie discreto: regla fina y cifras alineadas cuando la hoja ya incluye nota-pie */
+.nota-pie { border-top: .8px solid var(--borde); padding-top: 3px; font-size: 7.2pt; color: var(--texto2); font-variant-numeric: tabular-nums; }
+
+/* ---------- Refuerzos para los reportes encapsulados ----------
+   _rep_css.html se incluye DESPUÉS de este archivo; estos selectores
+   tienen mayor especificidad para que la calidad sea uniforme en
+   Manifiesto, FE-05 y FE-06 también dentro de Informe Final. */
+.hoja .r-manifiesto table.tabla thead th,
+.hoja .r-fe05 table.tabla thead th,
+.hoja .r-fe06 table.tabla thead th {
+  background: var(--azul); color: #fff;
+  font-weight: 800; letter-spacing: .3px;
+}
+.hoja .r-manifiesto table.tabla td,
+.hoja .r-fe05 table.tabla td,
+.hoja .r-fe06 table.tabla td { color: var(--texto); }
+.hoja table.tabla tbody tr:nth-child(even):not(.fila-rubro):not(.fila-sub):not(.fila-total):not(.row-total):not(.fila-resumen):not(.fila-mes):not(.fe05-mes-tit) > td { background: #F8FBFE; }
+/* Las filas de rubro, mes y total deben conservar sus colores propios aunque
+   estén dentro de un reporte encapsulado (FE-05, FE-06, Manifiesto). */
+.hoja .r-manifiesto table.tabla tr.fila-rubro td,
+.hoja .r-fe05 table.tabla tr.fila-rubro td,
+.hoja .r-fe06 table.tabla tr.fila-rubro td { color: var(--azul-tinta) !important; }
+.hoja .r-manifiesto table.tabla tr.fila-mes td,
+.hoja .r-fe05 table.tabla tr.fila-mes td,
+.hoja .r-fe05 table.tabla tr.fe05-mes-tit td { background: var(--azul-claro); color: #fff; font-weight: 800; }
+.hoja .r-manifiesto table.tabla tr.fila-total td,
+.hoja .r-fe05 table.tabla tr.fila-total td,
+.hoja .r-fe06 table.tabla tr.fila-total td,
+.hoja .r-fe06 #tabla_fe06 tr.row-total td {
+  background: var(--azul-osc); color: #fff !important; font-weight: 800;
+}
+.hoja .r-fe06 .encabezado { border-top: 4px solid var(--azul); box-shadow: 0 2px 0 rgba(201,162,39,.6); }
+
+/* Encabezados de entradas/salidas y días especiales: conservar texto oscuro
+   legible cuando el fondo es claro (Kardex, Tareo). */
+.hoja table.tabla thead th.ent-head { background: #DCEFE3; color: #14532D; }
+.hoja table.tabla thead th.sal-head { background: #FBE0DE; color: #7F1D1D; }
+.hoja table.tabla thead th.th-domingo,
+.hoja table.tabla td.es-domingo { background: #FFE4E4 !important; color: #B91C1C !important; }
+.hoja table.tabla thead th.th-feriado,
+.hoja table.tabla td.es-feriado { background: #FFEBC8 !important; color: #B45309 !important; }
 
 /* ---------- Impresión ---------- */
 @media print {
   .toolbar { display: none; }
   .hoja { width: auto; min-height: auto; margin: 0; box-shadow: none; padding: 0; }
   body { background: #fff; }
-  @page { size: A4 landscape; margin: 19.1mm 17.8mm; }
+  @page {
+    size: A4 landscape;
+    margin: 19.1mm 17.8mm;
+    @bottom-left { content: "INFORME MENSUAL DE OBRA"; font-size: 7.2pt; color: #475569; }
+    @bottom-right { content: "Página " counter(page) " de " counter(pages); font-size: 7.2pt; color: #475569; }
+  }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .hoja .r-fe06 table.tabla td, .hoja .r-fe06 table.tabla th { font-size: 6.7pt; line-height: 1.18; }
+  .hoja .r-fe05 table.tabla td, .hoja .r-fe05 table.tabla th { font-size: 7.7pt; }
+  .hoja .num-doc { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   table.tabla thead { display: table-header-group; }
   tr { page-break-inside: avoid; break-inside: avoid; }
   .fila-rubro, .fila-sub, .fila-total, .row-total { page-break-inside: avoid; }

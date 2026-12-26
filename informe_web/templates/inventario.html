@@ -2,6 +2,8 @@
 {% block title %}Informe de Inventario{% endblock %}
 {% block og_title %}Informe de Inventario{% endblock %}
 {% block meta_description %}Informe de inventario consolidado por material del almacén de obra - {{ MESES[mes-1] }} {{ anio }}.{% endblock %}
+{% block heading %}Informe de Inventario{% endblock %}
+{% block subheading %}Saldos físicos y valorizados por material · {{ MESES[mes-1] }} {{ anio }}{% endblock %}
 
 {% block content %}
 <style>
@@ -37,20 +39,43 @@
 <div class="card">
   <div class="card-head between">
     <div class="inv-header">
-      <h2><i class="bi bi-box-seam"></i> REPORTE DE INVENTARIO</h2>
+      <h2><i class="bi bi-box-seam"></i> Reporte de inventario</h2>
       <span class="inv-badge"><i class="bi bi-calendar3"></i> {{ MESES[mes-1] }} {{ anio }}</span>
     </div>
     <div style="display:flex;gap:8px;align-items:center">
       <div class="inv-filtros">
-        <input type="text" id="searchInv" placeholder="Buscar material..." oninput="filtrarInv()">
+        <form method="get" class="filters" style="margin:0">
+          <select name="mes" aria-label="Mes" title="Mes del inventario" onchange="guardarScrollY(); this.form.submit()">
+            {% for m in MESES %}
+            <option value="{{ loop.index }}" {{ 'selected' if loop.index == mes }}>{{ m }}</option>
+            {% endfor %}
+          </select>
+          <input type="number" name="anio" value="{{ anio }}" readonly aria-label="Año" title="Año configurado en la cabecera del proyecto">
+          <button type="submit" class="btn btn-primary btn-sm" title="Generar el inventario del mes seleccionado"><i class="bi bi-arrow-clockwise"></i> Generar</button>
+        </form>
+        <input type="text" id="searchInv" placeholder="Buscar material..." aria-label="Buscar material" oninput="filtrarInv()">
       </div>
-      <a class="btn btn-print btn-sm" href="{{ url_for('imprimir_inventario', mes=mes, anio=anio) }}" target="_blank"><i class="bi bi-printer"></i> Imprimir</a>
+      <a class="btn btn-print btn-sm" href="{{ url_for('imprimir_inventario', mes=mes, anio=anio) }}" target="_blank" rel="noopener noreferrer"><i class="bi bi-printer"></i> Imprimir</a>
       <a class="btn btn-outline btn-sm" href="{{ url_for('almacen', mes=mes, anio=anio) }}"><i class="bi bi-arrow-left"></i> Volver</a>
     </div>
   </div>
 </div>
 
 {% if items %}
+<div class="agrup-step">
+  <b><i class="bi bi-diagram-3"></i> Lectura del inventario</b>
+  <span id="progreso-inventario">Bloque 1 de 2 · Resumen general</span>
+</div>
+<div class="agrup-tabs" role="tablist" aria-label="Secciones del inventario">
+  <button type="button" class="agrup-tab activo" id="tab-inv-resumen" role="tab" aria-controls="panel-inv-resumen" aria-selected="true" data-grupo="inventario" data-panel="panel-inv-resumen" data-etiqueta="Resumen general" onclick="activarPanelAgrupado('inventario','panel-inv-resumen',this)">
+    <span class="agrup-num">01</span><span class="agrup-txt"><b>Resumen general</b><small>Indicadores y leyenda</small></span>
+  </button>
+  <button type="button" class="agrup-tab" id="tab-inv-cuadro" role="tab" aria-controls="panel-inv-cuadro" aria-selected="false" data-grupo="inventario" data-panel="panel-inv-cuadro" data-etiqueta="Cuadro detallado" onclick="activarPanelAgrupado('inventario','panel-inv-cuadro',this)">
+    <span class="agrup-num">02</span><span class="agrup-txt"><b>Cuadro detallado</b><small>{{ p_items }} material{{ 'es' if p_items != 1 }} con saldo</small></span>
+  </button>
+</div>
+
+<div id="panel-inv-resumen" class="agrup-panel" data-grupo="inventario" role="tabpanel" aria-labelledby="tab-inv-resumen">
 <div class="inv-resumen">
   <div class="inv-ri">
     <span class="ico blue"><i class="bi bi-boxes"></i></span>
@@ -89,7 +114,9 @@
   <span><span class="dot neg"></span> Saldo negativo (verificar)</span>
   <span><span class="dot cero"></span> Saldo cero (agotado)</span>
 </div>
+</div>
 
+<div id="panel-inv-cuadro" class="agrup-panel" data-grupo="inventario" role="tabpanel" aria-labelledby="tab-inv-cuadro" hidden>
 <div class="card" style="margin-top:8px">
   <div class="table-scroll">
     <table class="table table-compact inv-table">
@@ -145,6 +172,7 @@
       </tfoot>
     </table>
   </div>
+</div>
 </div>
 {% else %}
 <div class="card">

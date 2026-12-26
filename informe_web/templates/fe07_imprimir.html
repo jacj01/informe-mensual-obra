@@ -7,7 +7,7 @@
 <meta name="description" content="Informe imprimible FE-07 Movimiento Diario: registro diario de movimientos de almacén de obra en administración directa. Cada línea incluye fecha, tipo de movimiento (entrada/salida), material, cantidad, usuario y motivo. Control detallado de entradas y salidas con firma del responsable por turno.">
 <title>FE-07 Movimiento Diario - {{ MESES[mes-1] }} {{ anio }}</title>
 <link rel="icon" href="{{ url_for('static', filename='img/Logo.png') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/print.css', v=16) }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/print.css', v=30) }}">
 {{ tema_css|safe }}
 <style>
   .seccion { margin-top: 10px; page-break-inside: avoid; }
@@ -42,6 +42,7 @@
     </div>
     <div class="enc-der">
       <div class="periodo">{{ MESES[mes-1] }} {{ anio }}</div>
+      <div class="num-doc" style="margin-top:6px">FE-07</div>
     </div>
   </div>
   <div class="info-grid">
@@ -77,13 +78,13 @@
           <th rowspan="2">ITEM</th>
           <th rowspan="2">Fecha</th>
           <th rowspan="2">UND</th>
-          <th rowspan="2" class="num">Saldo ant.</th>
-          <th colspan="5" style="background:#d3ecdb;color:#14532d">ENTRADA / PROVEEDOR</th>
-          <th colspan="4" style="background:#fbd7da;color:#7f1d1d">SALIDA</th>
+          <th rowspan="2" class="num">Saldo<br>ant.</th>
+          <th colspan="5" style="background:#d3ecdb;color:#14532d;--sep:var(--sep-oscuro)">ENTRADA / PROVEEDOR</th>
+          <th colspan="4" style="background:#fbd7da;color:#7f1d1d;--sep:var(--sep-oscuro)">SALIDA</th>
           <th rowspan="2" class="num">Saldo</th>
         </tr>
         <tr>
-          <th class="num">Cant</th><th>N° OC</th><th>Pecosa/Guia</th><th>Proveedor</th><th>Recepciona</th>
+          <th class="num">Cant</th><th>N° OC</th><th>PeCOSA/Guía</th><th>Proveedor</th><th>Recepciona</th>
           <th>Fecha</th><th class="num">Cant</th><th>Actividad</th><th>Recibe</th>
         </tr>
       </thead>

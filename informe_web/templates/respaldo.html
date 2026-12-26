@@ -6,6 +6,23 @@
 {% block subheading %}Crear, guardar y recuperar la base de datos del aplicativo{% endblock %}
 
 {% block content %}
+<div class="agrup-step">
+  <b><i class="bi bi-diagram-3"></i> Configuración por expediente</b>
+  <span id="progreso-respaldo">Bloque 1 de 3 · Diagnóstico</span>
+</div>
+<div class="agrup-tabs" role="tablist" aria-label="Secciones de respaldos">
+  <button type="button" class="agrup-tab activo" id="tab-res-diag" role="tab" aria-controls="panel-res-diag" aria-selected="true" data-grupo="respaldo" data-panel="panel-res-diag" data-etiqueta="Diagnóstico" onclick="activarPanelAgrupado('respaldo','panel-res-diag',this)">
+    <span class="agrup-num">01</span><span class="agrup-txt"><b>Diagnóstico</b><small>Estado de la base</small></span>
+  </button>
+  <button type="button" class="agrup-tab" id="tab-res-copia" role="tab" aria-controls="panel-res-copia" aria-selected="false" data-grupo="respaldo" data-panel="panel-res-copia" data-etiqueta="Copia de seguridad" onclick="activarPanelAgrupado('respaldo','panel-res-copia',this)">
+    <span class="agrup-num">02</span><span class="agrup-txt"><b>Copia de seguridad</b><small>Crear y restaurar</small></span>
+  </button>
+  <button type="button" class="agrup-tab" id="tab-res-historial" role="tab" aria-controls="panel-res-historial" aria-selected="false" data-grupo="respaldo" data-panel="panel-res-historial" data-etiqueta="Historial" onclick="activarPanelAgrupado('respaldo','panel-res-historial',this)">
+    <span class="agrup-num">03</span><span class="agrup-txt"><b>Historial</b><small>Respaldos guardados</small></span>
+  </button>
+</div>
+
+<div id="panel-res-diag" class="agrup-panel" data-grupo="respaldo" role="tabpanel" aria-labelledby="tab-res-diag">
 <div class="card">
   <div class="card-head"><h2><i class="bi bi-database"></i> Base de datos actual</h2></div>
   <div class="form-grid">
@@ -52,7 +69,9 @@
     <strong>PRAGMA integrity_check</strong>.
   </div>
 </div>
+</div>
 
+<div id="panel-res-copia" class="agrup-panel" data-grupo="respaldo" role="tabpanel" aria-labelledby="tab-res-copia" hidden>
 <div class="card">
   <div class="card-head"><h2><i class="bi bi-plus-circle"></i> Crear respaldo</h2></div>
   <form method="post">
@@ -86,7 +105,9 @@
     </div>
   </form>
 </div>
+</div>
 
+<div id="panel-res-historial" class="agrup-panel" data-grupo="respaldo" role="tabpanel" aria-labelledby="tab-res-historial" hidden>
 <div class="card">
   <div class="card-head"><h2><i class="bi bi-clock-history"></i> Respaldos guardados</h2></div>
   {% if respaldos %}
@@ -123,6 +144,7 @@
   {% else %}
   <div class="empty">Todavía no hay respaldos. Haga clic en "Crear respaldo ahora".</div>
   {% endif %}
+</div>
 </div>
 {% endblock %}
 

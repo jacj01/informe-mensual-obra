@@ -5,162 +5,147 @@ Cada tema redefine las variables CSS de marca (--azul, --azul-osc,
 interfaz y a las hojas de impresion, que comparten esas variables.  La misma
 paleta alimenta los colores de las hojas exportadas a Excel (ver paleta_excel).
 
-La clave "" corresponde al aspecto institucional por defecto (los mismos
-valores que ya traia style.css y print.css), de modo que las instalaciones
-existentes no cambian de color salvo que el usuario elija otra paleta.
+La clave "" es la paleta principal: "Azul marino libro mayor".  Las otras 12
+paletas son las de la guia "Colores.jpeg".  Sus ``swatches`` conservan los
+colores originales para el selector, pero los tokens de interfaz se derivan
+con ``_suavizar``: saturacion maxima del 44 % en la marca, fondos al 82 %
+hacia blanco, acento al 38 % y tinta con matiz recognoscible.  Ademas de la
+vista clara ("Sereno") se
+genera una variante oscura ("Centro de control") bajo
+``:root[data-modo="oscuro"]`` para el conmutador de diseño.
 """
 
-# Orden de aparicion en el selector: primero el predeterminado.
-# Cada paleta son 5 muestras: [mas oscuro, oscuro, acento, tinte, mas claro].
-TEMAS = {
-    "": {
-        "nombre": "Azul institucional",
-        "swatches": ["#1E3A5F", "#2C527A", "#C9A227"],
-        "azul_osc": "#162D45",
-        "azul": "#1E3A5F",
-        "azul_claro": "#2C527A",
-        "oro": "#C9A227",
-        "bg": "#F8FAFC",
-    },
-    "libro_mayor": {
-        "nombre": "Azul marino libro mayor",
-        "swatches": ["#0B1F3B", "#123A63", "#2F5D8C", "#C9D6E5", "#F2F5F8"],
-        "azul_osc": "#0B1F3B",
-        "azul": "#123A63",
-        "azul_claro": "#2F5D8C",
-        "oro": "#2F5D8C",
-        "bg": "#F2F5F8",
-    },
-    "boveda": {
-        "nombre": "Verde bóveda",
-        "swatches": ["#0E3B2E", "#1F6F54", "#5FB88A", "#D7E7DD", "#F6FBF7"],
-        "azul_osc": "#0E3B2E",
-        "azul": "#1F6F54",
-        "azul_claro": "#5FB88A",
-        "oro": "#5FB88A",
-        "bg": "#F6FBF7",
-    },
-    "cobre": {
-        "nombre": "Auditoría cobre",
-        "swatches": ["#2C2A28", "#6B5A4D", "#B87333", "#E7D4C2", "#FBF4EE"],
-        "azul_osc": "#2C2A28",
-        "azul": "#6B5A4D",
-        "azul_claro": "#B87333",
-        "oro": "#B87333",
-        "bg": "#FBF4EE",
-    },
-    "platino": {
-        "nombre": "Estado de platino",
-        "swatches": ["#0F172A", "#4B5563", "#9CA3AF", "#E5E7EB", "#FFFFFF"],
-        "azul_osc": "#0F172A",
-        "azul": "#4B5563",
-        "azul_claro": "#9CA3AF",
-        "oro": "#9CA3AF",
-        "bg": "#FFFFFF",
-    },
-    "arenisca": {
-        "nombre": "Presupuesto arenisca",
-        "swatches": ["#3A2F2A", "#7A6A5A", "#C2B59B", "#E8E1D4", "#FAF7F1"],
-        "azul_osc": "#3A2F2A",
-        "azul": "#7A6A5A",
-        "azul_claro": "#C2B59B",
-        "oro": "#C2B59B",
-        "bg": "#FAF7F1",
-    },
-    "medianoche": {
-        "nombre": "Hoja de cálculo medianoche",
-        "swatches": ["#0A0F1E", "#1B2A41", "#3B82F6", "#94A3B8", "#E2E8F0"],
-        "azul_osc": "#0A0F1E",
-        "azul": "#1B2A41",
-        "azul_claro": "#3B82F6",
-        "oro": "#3B82F6",
-        "bg": "#E2E8F0",
-    },
-    "esmeralda": {
-        "nombre": "Equidad esmeralda",
-        "swatches": ["#052E2B", "#0F766E", "#34D399", "#A7F3D0", "#ECFDF5"],
-        "azul_osc": "#052E2B",
-        "azul": "#0F766E",
-        "azul_claro": "#34D399",
-        "oro": "#34D399",
-        "bg": "#ECFDF5",
-    },
-    "grafito": {
-        "nombre": "Reserva grafito",
-        "swatches": ["#111827", "#374151", "#6B7280", "#D1D5DB", "#F9FAFB"],
-        "azul_osc": "#111827",
-        "azul": "#374151",
-        "azul_claro": "#6B7280",
-        "oro": "#6B7280",
-        "bg": "#F9FAFB",
-    },
-    "bluechip": {
-        "nombre": "Pizarra Bluechip",
-        "swatches": ["#0F1B2D", "#1E3A8A", "#60A5FA", "#E0F2FE", "#F8FAFF"],
-        "azul_osc": "#0F1B2D",
-        "azul": "#1E3A8A",
-        "azul_claro": "#60A5FA",
-        "oro": "#60A5FA",
-        "bg": "#F8FAFF",
-    },
-    "oliva": {
-        "nombre": "Enlace Oliva",
-        "swatches": ["#1F2A1E", "#3E5A3C", "#8AAE6D", "#DCE6D6", "#F6FAF3"],
-        "azul_osc": "#1F2A1E",
-        "azul": "#3E5A3C",
-        "azul_claro": "#8AAE6D",
-        "oro": "#8AAE6D",
-        "bg": "#F6FAF3",
-    },
-    "oro_rosado": {
-        "nombre": "Pronóstico Oro Rosado",
-        "swatches": ["#2A1F25", "#7A4B57", "#D08C9B", "#F1D6DC", "#FFF6F8"],
-        "azul_osc": "#2A1F25",
-        "azul": "#7A4B57",
-        "azul_claro": "#D08C9B",
-        "oro": "#D08C9B",
-        "bg": "#FFF6F8",
-    },
-    "plateado": {
-        "nombre": "Interés Plateado",
-        "swatches": ["#0B1220", "#334155", "#94A3B8", "#E2E8F0", "#FFFFFF"],
-        "azul_osc": "#0B1220",
-        "azul": "#334155",
-        "azul_claro": "#94A3B8",
-        "oro": "#94A3B8",
-        "bg": "#FFFFFF",
-    },
-    "portafolio": {
-        "nombre": "Portafolio Dorado",
-        "swatches": ["#101418", "#2C3E50", "#B08D57", "#DCC9A6", "#FBF6EE"],
-        "azul_osc": "#101418",
-        "azul": "#2C3E50",
-        "azul_claro": "#B08D57",
-        "oro": "#B08D57",
-        "bg": "#FBF6EE",
-    },
-    "puerto": {
-        "nombre": "Balance Puerto",
-        "swatches": ["#061A24", "#0B3A53", "#0FA3B1", "#B5E2FA", "#F3FAFF"],
-        "azul_osc": "#061A24",
-        "azul": "#0B3A53",
-        "azul_claro": "#0FA3B1",
-        "oro": "#0FA3B1",
-        "bg": "#F3FAFF",
-    },
-}
+import colorsys
+
+# ---------------------------------------------------------------------------
+# Utilidades de color (sin dependencias externas)
+# ---------------------------------------------------------------------------
+
+
+def _to_rgb(h):
+    """'#0B1F3B' -> (0.043, 0.122, 0.231)."""
+    h = (h or "").lstrip("#")
+    if len(h) == 3:
+        h = "".join(c * 2 for c in h)
+    return tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
+
+
+def _hex(rgb):
+    """(0.043, 0.122, 0.231) -> '#0B1F3B'."""
+    return "#%02X%02X%02X" % tuple(round(c * 255) for c in rgb)
+
+
+def _blend(base, otro, peso):
+    """Mezcla dos colores hex; 'peso' (0..1) es el peso del segundo color."""
+    a, b = _to_rgb(base), _to_rgb(otro)
+    return _hex(tuple(a[i] * (1 - peso) + b[i] * peso for i in range(3)))
 
 
 def _rgb(hexcolor):
     """'#3B82F6' -> '59, 130, 246' (para usar dentro de rgba(var(--x), a))."""
-    h = (hexcolor or "").lstrip("#")
-    if len(h) == 3:
-        h = "".join(c * 2 for c in h)
-    return "%d, %d, %d" % (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+    return "%d, %d, %d" % tuple(round(c * 255) for c in _to_rgb(hexcolor))
+
+
+def _hls(hexcolor):
+    return colorsys.rgb_to_hls(*_to_rgb(hexcolor))
+
+
+def _desde_hls(h, l, s):
+    return _hex(colorsys.hls_to_rgb(max(0, min(h, 1)), max(0, min(l, 1)),
+                                    max(0, min(s, 1))))
+
+
+def _luminancia(hexcolor):
+    def canal(c):
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+    r, g, b = _to_rgb(hexcolor)
+    return 0.2126 * canal(r) + 0.7152 * canal(g) + 0.0722 * canal(b)
+
+
+def _contraste(a, b):
+    x, y = _luminancia(a), _luminancia(b)
+    return (max(x, y) + 0.05) / (min(x, y) + 0.05)
+
+
+def _suavizar(hexcolor, rol):
+    """Devuelve un tono de interfaz derivado de una muestra original.
+
+    ``ink`` es oscuro pero conserva el matiz de la paleta; ``primary`` mantiene
+    un tinte francamente visible y contraste suficiente contra blanco;
+    ``accent`` es claro pero reconocible; ``bg`` es un tinte suave, no blanco.
+    """
+    h, l, s = _hls(hexcolor)
+    if rol == "ink":
+        base = _desde_hls(h, min(l, 0.28), min(s, 0.26))
+        return _blend(base, "#0F172A", 0.38)
+    if rol == "primary":
+        l = min(max(l, 0.36), 0.46)
+        s = min(s, 0.44)
+        color = _desde_hls(h, l, s)
+        # Los verdes/amarillos tienen mayor luminancia: se oscurecen un poco
+        # mas hasta garantizar 4.6:1 con texto blanco.
+        while _contraste("#FFFFFF", color) < 4.6 and l > 0.24:
+            l -= 0.02
+            color = _desde_hls(h, l, s)
+        return color
+    if rol == "accent":
+        return _desde_hls(h, min(max(l, 0.58), 0.70), min(s, 0.38))
+    return _blend(hexcolor, "#FFFFFF", 0.82)
+
+
+def _tema(nombre, swatches, suavizar=True):
+    """Construye una entrada de TEMAS a partir de sus 5 muestras originales."""
+    if suavizar:
+        osc = _suavizar(swatches[0], "ink")
+        azul = _suavizar(swatches[1], "primary")
+        acento = _suavizar(swatches[2], "accent")
+        bg = _suavizar(swatches[4], "bg")
+    else:
+        osc, azul, acento, bg = swatches[0], swatches[1], swatches[2], swatches[4]
+    return {
+        "nombre": nombre,
+        "swatches": swatches,
+        "azul_osc": osc,
+        "azul": azul,
+        "azul_claro": acento,
+        "oro": acento,
+        "bg": bg,
+    }
+
+
+# Orden de aparicion en el selector: primero la paleta principal.
+TEMAS = {
+    "": _tema("Azul marino libro mayor",
+              ["#0B1F3B", "#123A63", "#2F5D8C", "#C9D6E5", "#F2F5F8"]),
+    "ruby_charm": _tema("Ruby Charm",
+                        ["#6D020C", "#CE0203", "#FD4746", "#FD869A", "#FECDD5"]),
+    "ocean_vibe": _tema("Ocean Vibe",
+                        ["#012F6D", "#0166DA", "#01BAF0", "#6ED9FD", "#A7E3FD"]),
+    "sunset_glow": _tema("Sunset Glow",
+                         ["#EA4901", "#FD8902", "#FDB801", "#FFD140", "#FEEAAF"]),
+    "nature_fresh": _tema("Nature Fresh",
+                          ["#016100", "#14AE01", "#A4DD03", "#C8F868", "#DEFDAF"]),
+    "royal_purple": _tema("Royal Purple",
+                          ["#4C0178", "#7B0AD6", "#B983FB", "#D2ABFA", "#E7C9FD"]),
+    "teal_breeze": _tema("Teal Breeze",
+                         ["#015464", "#01A3B0", "#03E5D9", "#65F5E3", "#BDFCF2"]),
+    "earth_tone": _tema("Earth Tone",
+                        ["#5C2A07", "#B25E16", "#DE9149", "#F0C08A", "#FBE3BD"]),
+    "pink_dream": _tema("Pink Dream",
+                        ["#DB036B", "#FE5097", "#FC8BB7", "#FDB9D3", "#FCDBE5"]),
+    "modern_gray": _tema("Modern Gray",
+                         ["#3B454F", "#7F848A", "#A6A9AE", "#D0D0D0", "#ECECEA"]),
+    "mint_delight": _tema("Mint Delight",
+                          ["#01615F", "#03D490", "#60F2B8", "#ACFEDA", "#D6FCED"]),
+    "twilight_sky": _tema("Twilight Sky",
+                          ["#1A1D8E", "#4D4FFB", "#8D89FC", "#B8B6FC", "#D0D1FF"]),
+    "olive_spirit": _tema("Olive Spirit",
+                          ["#415702", "#899F02", "#BBD302", "#D6EE66", "#E8F999"]),
+}
 
 
 def variables(clave):
-    """Diccionario {variable_css: valor} del tema indicado."""
+    """Tokens de la vista clara (``Sereno``) del tema indicado."""
     t = TEMAS.get(clave) or TEMAS[""]
     return {
         "--azul-osc": t["azul_osc"],
@@ -171,13 +156,62 @@ def variables(clave):
         "--bg": t["bg"],
         "--azul-rgb": _rgb(t["azul"]),
         "--oro-rgb": _rgb(t["oro"]),
+        "--card": "#FFFFFF",
+        "--borde": "#E5EAF0",
+        "--borde-suave": "#F0F3F7",
+        "--texto": "#243244",
+        "--texto2": "#5F6B7B",
+        "--sombra": "0 1px 2px rgba(24,39,60,.05), 0 8px 24px rgba(24,39,60,.04)",
+        "--modo-bg": "#F6F8FB",
+        "--modo-card": "#FFFFFF",
+        "--modo-linea": "#E5EAF0",
+        "--modo-tint": "rgba(%s, .10)" % _rgb(t["azul"]),
+        "--tema-linea": t["azul"],
+        "--tema-tinte": "rgba(%s, .13)" % _rgb(t["azul"]),
+        "--tema-borde": _blend(t["azul"], "#FFFFFF", 0.62),
+        "--tema-canvas": _blend(t["azul_claro"], "#FFFFFF", 0.88),
+        "--logo-fondo": "#FFFFFF",
+    }
+
+
+def variables_oscuras(clave):
+    """Tokens de la vista oscura (``Centro de control``) del mismo tema."""
+    t = TEMAS.get(clave) or TEMAS[""]
+    claro = t["azul_claro"]
+    return {
+        # El foco usa el acento claro para seguir siendo visible sobre fondo oscuro.
+        "--azul-osc": claro,
+        "--azul": t["azul"],
+        "--azul-claro": claro,
+        "--super-azul": claro,
+        "--oro": claro,
+        "--bg": "#0A101B",
+        "--azul-rgb": _rgb(t["azul"]),
+        "--oro-rgb": _rgb(claro),
+        "--card": "#111A29",
+        "--borde": "#263247",
+        "--borde-suave": "#1C2738",
+        "--texto": "#E4ECF6",
+        "--texto2": "#98A8BC",
+        "--sombra": "0 18px 38px rgba(0,0,0,.28)",
+        "--modo-bg": "#0A101B",
+        "--modo-card": "#111A29",
+        "--modo-linea": "#263247",
+        "--modo-tint": "rgba(%s, .20)" % _rgb(claro),
+        "--tema-linea": claro,
+        "--tema-tinte": "rgba(%s, .22)" % _rgb(claro),
+        "--tema-borde": _blend(claro, "#0A101B", 0.58),
+        "--tema-canvas": "#0A101B",
+        "--logo-fondo": "#F8FAFC",
     }
 
 
 def css(clave):
-    """Bloque <style> con las variables del tema, para inyectar en el <head>."""
-    cuerpo = "".join("%s:%s;" % (k, v) for k, v in variables(clave).items())
-    return "<style id=\"tema-app\">:root{%s}</style>" % cuerpo
+    """Bloque <style> con ambas vistas del tema, para inyectar en el <head>."""
+    claro = "".join("%s:%s;" % (k, v) for k, v in variables(clave).items())
+    oscuro = "".join("%s:%s;" % (k, v) for k, v in variables_oscuras(clave).items())
+    return ('<style id="tema-app">:root{%s}:root[data-modo="oscuro"]{%s}</style>'
+            % (claro, oscuro))
 
 
 def ui():
@@ -202,52 +236,23 @@ def datos_js():
             "azul_rgb": v["--azul-rgb"],
             "oro_rgb": v["--oro-rgb"],
             "grafico": grafico(k),
+            "tokens_claros": v,
+            "tokens_oscuros": variables_oscuras(k),
         }
     return salida
 
 
 # ---- Colores para las hojas exportadas a Excel (openpyxl) ----------------
 
-# Valores del aspecto institucional por defecto (identicos a los que ya usaban
-# los exportadores, para no alterar el Excel del tema predeterminado).
-_EXCEL_DEFAULT = {
-    "AZUL": "1E3A5F",
-    "AZUL_OSC": "162D45",
-    "AZUL_CLARO": "2C527A",
-    "BG": "F8FAFC",
-    "BLANCO": "FFFFFF",
-    "BORDE": "CBD5E1",
-    "TEXTO2": "64748B",
-    "BORDE2": "E2E8F0",
-    "TINTE": "E8EDF3",
-    "TINTE_FUERTE": "D9E1E8",
-}
-
-
-def _to_rgb(h):
-    """'#0B1F3B' -> (11, 31, 59)."""
-    h = (h or "").lstrip("#")
-    if len(h) == 3:
-        h = "".join(c * 2 for c in h)
-    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
-
-
-def _blend(base, otro, peso):
-    """Mezcla dos colores hex; 'peso' (0..1) es el peso del segundo color."""
-    a, b = _to_rgb(base), _to_rgb(otro)
-    vals = [round(a[i] * (1 - peso) + b[i] * peso) for i in range(3)]
-    return "%02X%02X%02X" % tuple(vals)
-
 
 def paleta_excel(clave):
     """Colores del tema listos para openpyxl (hex sin '#', en mayusculas).
 
     Deriva los tonos suaves (tintes y bordes) de la propia paleta para que la
-    hoja de calculo combine con el color elegido en la aplicacion.
+    hoja de calculo combine con el color elegido en la aplicacion.  Cualquier
+    clave no reconocida usa la paleta principal.
     """
-    if clave not in TEMAS or clave == "":
-        return dict(_EXCEL_DEFAULT)
-    t = TEMAS[clave]
+    t = TEMAS.get(clave) or TEMAS[""]
     azul = t["azul"].lstrip("#").upper()
     osc = t["azul_osc"].lstrip("#").upper()
     claro = t["azul_claro"].lstrip("#").upper()
@@ -258,41 +263,34 @@ def paleta_excel(clave):
         "AZUL_CLARO": claro,
         "BG": bg,
         "BLANCO": "FFFFFF",
-        "BORDE": _blend(osc, "#FFFFFF", 0.80),
-        "TEXTO2": _blend(osc, "#FFFFFF", 0.45),
-        "BORDE2": _blend(osc, "#FFFFFF", 0.86),
-        "TINTE": _blend(azul, "#FFFFFF", 0.88),
-        "TINTE_FUERTE": _blend(azul, "#FFFFFF", 0.78),
+        "BORDE": _blend(osc, "#FFFFFF", 0.80)[1:].upper(),
+        "TEXTO2": _blend(osc, "#FFFFFF", 0.45)[1:].upper(),
+        "BORDE2": _blend(osc, "#FFFFFF", 0.86)[1:].upper(),
+        "TINTE": _blend(azul, "#FFFFFF", 0.88)[1:].upper(),
+        "TINTE_FUERTE": _blend(azul, "#FFFFFF", 0.78)[1:].upper(),
     }
-
-
-# Paleta categorica original de las graficas (tema predeterminado).  Se
-# conserva intacta para no alterar el aspecto de las instalaciones existentes.
-_GRAFICO_DEFAULT = ["#1F4E79", "#C9A227", "#2E8B57", "#8E44AD", "#E67E22"]
 
 
 def grafico(clave):
     """Paleta categorica derivada del tema, para las graficas.
 
-    Siempre devuelve 8 colores distintos.  En varias paletas ``azul_claro`` y
-    ``oro`` son el mismo tono; en ese caso se generan tonos intermedios para
+    Siempre devuelve 8 colores distintos.  ``azul_claro`` y ``oro`` son el
+    mismo tono en todas las paletas, por eso se generan tonos intermedios para
     que ninguna tajada del grafico quede del mismo color que su vecina.
     """
-    if clave == "":
-        return list(_GRAFICO_DEFAULT)
     t = TEMAS.get(clave) or TEMAS[""]
     azul, claro, oro, osc = t["azul"], t["azul_claro"], t["oro"], t["azul_osc"]
     mismo = claro.upper() == oro.upper()
-    c2 = "#" + _blend(azul, oro, 0.55) if mismo else oro
-    c6 = "#" + _blend(oro, "#FFFFFF", 0.30) if mismo else "#" + _blend(oro, "#FFFFFF", 0.45)
-    c8 = "#" + _blend(osc, oro, 0.45) if mismo else "#" + _blend(oro, "#000000", 0.30)
+    c2 = _blend(azul, oro, 0.55) if mismo else oro
+    c6 = _blend(oro, "#FFFFFF", 0.30) if mismo else _blend(oro, "#FFFFFF", 0.45)
+    c8 = _blend(osc, oro, 0.45) if mismo else _blend(oro, "#000000", 0.30)
     return [
         azul,
         c2,
         claro,
         osc,
-        "#" + _blend(azul, "#FFFFFF", 0.45),
+        _blend(azul, "#FFFFFF", 0.45),
         c6,
-        "#" + _blend(claro, "#000000", 0.30),
+        _blend(claro, "#000000", 0.30),
         c8,
     ]

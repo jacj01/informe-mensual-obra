@@ -35,7 +35,8 @@ skills-lock.json
 Auditoria_QA/
 .playwright-mcp/
 
-# Estado de updater/publicador (temporal)
+# Reportes de auditoría y evaluación
+reports/
 *.estado
 
 # Instalador compilado

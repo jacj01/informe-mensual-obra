@@ -7,7 +7,7 @@
 <meta name="description" content="Informe general de órdenes de compra y servicio (O/C y O/S) del informe financiero mensual de obra: todas las órdenes registradas sin excepción, agrupadas por periodo y separadas por tipo de documento (O/C y O/S). Hoja continua tamaño A4 horizontal.">
 <title>Informe General de Órdenes (O/C y O/S)</title>
 <link rel="icon" href="{{ url_for('static', filename='img/Logo.png') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/print.css', v=16) }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/print.css', v=30) }}">
 {{ tema_css|safe }}
 <style>
   .strong { font-weight: 700; }
@@ -101,10 +101,14 @@
   }
 
   /* Subtotal por tipo de documento */
-  tr.fila-sub td {
+  .hoja table.tabla tr.fila-sub td {
+    --sep-claro: rgba(255,255,255,.45);
     background: var(--azul-osc); color: #fff; font-weight: 800;
     font-size: 8.5pt; padding: 5px 6px; letter-spacing: .3px;
+    border-top: 2px solid var(--oro);
+    border-right-color: var(--sep-claro);
   }
+  .hoja table.tabla tr.fila-sub td.num { font-size: 7.6pt; padding: 5px 2px; letter-spacing: 0; }
 
   /* Total general */
   .sub-total-print {
@@ -142,6 +146,7 @@
       <div class="titulo">Informe General de Órdenes de Compra y Servicio</div>
       <div class="subtitulo">TODOS LOS PERIODOS REGISTRADOS</div>
     </div>
+    <div class="enc-der"><div class="num-doc">ÓRDENES</div></div>
   </div>
   <div class="info-item info-ancho"><span class="info-label">Proyecto</span><span class="info-val">{{ p.nombre or '' }}</span></div>
 
@@ -166,7 +171,7 @@
         <th style="width:18%">Proveedor</th>
         <th style="width:11%">Clasificador</th>
         <th style="width:11%">Componente</th>
-        <th style="width:7%">Pecosa</th>
+        <th style="width:7%">PeCOSA</th>
         <th style="width:10%">Devengado</th>
         <th class="num" style="width:11%">Total S/</th>
       </tr>
@@ -276,7 +281,7 @@
     <span class="st-val">S/ {{ "{:,.2f}".format(resumen.total_general) }}</span>
   </div>
   <div class="nota-final">
-    Comprende {{ "{:,}".format(resumen.total_oc) }} órdenes de compra (O/C), {{ "{:,}".format(resumen.total_os) }} órdenes de servicio (O/S) y {{ "{:,}".format(resumen.total_plla) }} planilla(s) de pago (PLLA).
+    Comprende {{ "{:,}".format(resumen.total_oc) }} órdenes de compra (O/C), {{ "{:,}".format(resumen.total_os) }} órdenes de servicio (O/S) y {{ "{:,}".format(resumen.total_plla) }} planilla{{ 's' if resumen.total_plla != 1 }} de pago (PLLA).
     Monto devengado: S/ {{ "{:,.2f}".format(resumen.total_devengado) }} · Pendiente de devengar: S/ {{ "{:,.2f}".format(resumen.total_pendiente) }}.
   </div>
   {% endif %}

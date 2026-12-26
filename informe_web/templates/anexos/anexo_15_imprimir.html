@@ -4,7 +4,7 @@
 {% include "anexos/_datos_generales.html" %}
 
 <div class="sec-titulo">II. Sustento de la reprogramación</div>
-<p class="sec-parrafo">Con motivo de la ampliación de plazo de {{ p.dias_ampliacion or 0 }} día(s), se reformula el cronograma
+<p class="sec-parrafo">Con motivo de la ampliación de plazo de {{ p.dias_ampliacion or 0 }} día{{ 's' if (p.dias_ampliacion or 0) != 1 }}, se reformula el cronograma
 de ejecución de obra, manteniéndose los alcances y el presupuesto contractual. La nueva fecha de término prevista es
 {% if p.nuevo_final_obra %}{{ p.nuevo_final_obra.strftime('%d/%m/%Y') }}{% else %}__________{% endif %}.</p>
 {{ parrafo(av.get('sustento'), '(Detalle el sustento técnico y legal de la reprogramación.)') }}

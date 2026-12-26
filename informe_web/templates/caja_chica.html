@@ -6,6 +6,20 @@
 {% block subheading %}Cuadro de utilización de rendiciones de fondos para pagos en efectivo{% endblock %}
 
 {% block content %}
+<div class="agrup-step">
+  <b><i class="bi bi-diagram-3"></i> Configuración por expediente</b>
+  <span id="progreso-caja">Bloque 1 de 2 · Fondo y resumen</span>
+</div>
+<div class="agrup-tabs" role="tablist" aria-label="Secciones de caja chica">
+  <button type="button" class="agrup-tab activo" id="tab-caja-fondo" role="tab" aria-controls="panel-caja-fondo" aria-selected="true" data-grupo="caja" data-panel="panel-caja-fondo" data-etiqueta="Fondo y resumen" onclick="activarPanelAgrupado('caja','panel-caja-fondo',this)">
+    <span class="agrup-num">01</span><span class="agrup-txt"><b>Fondo y resumen</b><small>Monto, responsable y saldo</small></span>
+  </button>
+  <button type="button" class="agrup-tab" id="tab-caja-rend" role="tab" aria-controls="panel-caja-rend" aria-selected="false" data-grupo="caja" data-panel="panel-caja-rend" data-etiqueta="Rendiciones" onclick="activarPanelAgrupado('caja','panel-caja-rend',this)">
+    <span class="agrup-num">02</span><span class="agrup-txt"><b>Rendiciones</b><small>Comprobantes registrados</small></span>
+  </button>
+</div>
+
+<div id="panel-caja-fondo" class="agrup-panel" data-grupo="caja" role="tabpanel" aria-labelledby="tab-caja-fondo">
 <div class="card">
   <div class="card-head between">
     <h2><i class="bi bi-wallet2"></i> Fondo de caja chica del proyecto</h2>
@@ -59,7 +73,9 @@
     </div>
   </div>
 </div>
+</div>
 
+<div id="panel-caja-rend" class="agrup-panel" data-grupo="caja" role="tabpanel" aria-labelledby="tab-caja-rend" hidden>
 <div class="card">
   <div class="card-head between">
     <h2><i class="bi bi-journal-text"></i> Rendiciones registradas</h2>
@@ -114,5 +130,6 @@
     </table>
   </div>
   <div class="note"><i class="bi bi-info-circle"></i> Los datos de este módulo alimentan el Cuadro N° 10 (caja chica) del Informe Financiero Final de Obra. El saldo de cada rendición es el fondo asignado menos el importe rendido acumulado.</div>
+</div>
 </div>
 {% endblock %}

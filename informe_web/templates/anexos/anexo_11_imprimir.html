@@ -65,12 +65,12 @@ cumplimiento del expediente técnico, la calidad de los trabajos y la valorizaci
   </thead>
   <tbody>
     <tr><td>Materiales adquiridos</td><td>Órdenes de compra / guías de remisión</td>
-      <td>{% if av.get('conformidad_adquisicion') %}{{ av.get('conformidad_adquisicion') }}{% else %}{{ mani_n }} documento(s) del mes por S/ {{ mani_total }}.{% endif %}</td></tr>
+      <td>{% if av.get('conformidad_adquisicion') %}{{ av.get('conformidad_adquisicion') }}{% else %}{{ mani_n }} documento{{ 's' if mani_n != 1 }} del mes por S/ {{ mani_total }}.{% endif %}</td></tr>
     <tr><td>Ingresos y salidas de almacén</td><td>Kardex / PECOSA</td>
-      <td>{{ alm.e }} entrada(s) y {{ alm.s }} salida(s) del mes por S/ {{ "{:,.2f}".format(alm.vin) }} y S/ {{ "{:,.2f}".format(alm.vout) }}.</td></tr>
+      <td>{{ alm.e }} entrada{{ 's' if alm.e != 1 }} y {{ alm.s }} salida{{ 's' if alm.s != 1 }} del mes por S/ {{ "{:,.2f}".format(alm.vin) }} y S/ {{ "{:,.2f}".format(alm.vout) }}.</td></tr>
     <tr><td>Uso de equipo y maquinaria</td><td>Partes diarios de equipo</td><td>__________</td></tr>
     <tr><td>Mano de obra y tareo</td><td>Registro de planilla y tareo</td>
-      <td>{{ trabajadores|length }} trabajador(es) registrado(s) en el mes, {{ td.d }} días trabajados.</td></tr>
+      <td>{{ trabajadores|length }} trabajador{{ 'es' if trabajadores|length != 1 }} registrado{{ 's' if trabajadores|length != 1 }} en el mes, {{ td.d }} día{{ 's' if td.d != 1 }} trabajado{{ 's' if td.d != 1 }}.</td></tr>
   </tbody>
 </table>
 

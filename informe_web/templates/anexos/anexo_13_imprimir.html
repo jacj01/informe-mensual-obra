@@ -70,8 +70,8 @@
   {% for f in r.filas %}{% if f.tipo == 'E' %}{% set alm.e = alm.e + 1 %}{% else %}{% set alm.s = alm.s + 1 %}{% endif %}{% endfor %}
 {% endfor %}
 {% set mani_total = "{:,.2f}".format(manifiesto|sum(attribute='importe')) %}
-<p class="sec-parrafo">Como sustento de la valorización del mes se registraron {{ manifiesto|length }} documento(s)
-en el manifiesto de gastos por S/ {{ mani_total }}, y {{ alm.e }} entrada(s) y {{ alm.s }} salida(s) en el almacén
+<p class="sec-parrafo">Como sustento de la valorización del mes se registraron {{ manifiesto|length }} documento{{ 's' if manifiesto|length != 1 }}
+en el manifiesto de gastos por S/ {{ mani_total }}, y {{ alm.e }} entrada{{ 's' if alm.e != 1 }} y {{ alm.s }} salida{{ 's' if alm.s != 1 }} en el almacén
 por S/ {{ "{:,.2f}".format(alm.vin) }} y S/ {{ "{:,.2f}".format(alm.vout) }}, respectivamente.</p>
 
 <div class="sec-titulo">IV. Control del personal en obra</div>

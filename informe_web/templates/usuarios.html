@@ -10,7 +10,7 @@
     <div class="hero-label">Seguridad y Accesos</div>
     <div class="hero-title">Usuarios del aplicativo</div>
     <div class="hero-meta">
-      <span class="tag"><i class="bi bi-people"></i> {{ total }} usuarios</span>
+      <span class="tag"><i class="bi bi-people"></i> {{ total }} usuario{{ 's' if total != 1 }}</span>
       <span class="tag"><i class="bi bi-shield-lock"></i> {{ admins }} administradores</span>
       <span class="tag"><i class="bi bi-check-circle"></i> {{ activos }} activos</span>
     </div>
@@ -53,10 +53,10 @@
             <i class="bi bi-person-circle"></i> {{ u.usuario }}
             {% if usuario and u.id == usuario.id %}<span class="badge badge-blue">usted</span>{% endif %}
           </td>
-          <td class="wrap">{{ 'Cuenta Principal' if u.rol == 'Super Usuario' else u.nombres }}</td>
+          <td class="wrap">{{ ('Cuenta de gestión' if (not u.nombres or u.nombres == 'Cuenta Principal') else u.nombres) if u.rol == 'Super Usuario' else u.nombres }}</td>
           <td>
             <span class="badge {{ 'badge-blue' if u.rol in ('Administrador', 'Super Usuario') else 'badge-orange' }}">
-              <i class="bi {{ 'bi-shield-lock' if u.rol in ('Administrador', 'Super Usuario') else 'bi-person' }}"></i> {{ 'Administrador' if u.rol == 'Super Usuario' else u.rol }}
+              <i class="bi {{ 'bi-shield-lock' if u.rol in ('Administrador', 'Super Usuario') else 'bi-person' }}"></i> {{ 'Cuenta de gestión' if u.rol == 'Super Usuario' else u.rol }}
             </span>
           </td>
           <td class="wrap">
@@ -103,9 +103,8 @@
 <div class="note">
   <i class="bi bi-info-circle"></i>
   <div>
-    El rol <b>Administrador</b> tiene acceso total a todas las secciones.
-    La cuenta principal del sistema administra las demás cuentas de
-    Administrador; el Administrador solo puede crear usuarios con rol <b>Usuario</b>.
+    El rol <b>Administrador</b> tiene acceso total a todas las secciones del proyecto asignado.
+    La <b>cuenta de gestión</b> administra las cuentas de Administrador, la suscripción y actualizaciones del sistema; el Administrador crea usuarios con rol <b>Usuario</b> (operadores).
     No se puede eliminar ni desactivar la cuenta con la que usted está ingresando.
   </div>
 </div>

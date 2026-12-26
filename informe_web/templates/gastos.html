@@ -6,6 +6,20 @@
 {% block subheading %}Detalle de bienes y servicios del período{% endblock %}
 
 {% block content %}
+{% if grupos %}
+<div class="agrup-step">
+  <b><i class="bi bi-diagram-3"></i> Clasificadores del mes</b>
+  <span id="progreso-gastos">Bloque 1 de {{ grupos|length }} · {{ (grupos.values()|first).componente }}</span>
+</div>
+<div class="agrup-tabs" role="tablist" aria-label="Clasificadores de gasto">
+  {% for key, grupo in grupos.items() %}
+  <button type="button" class="agrup-tab {{ 'activo' if loop.first }}" id="tab-gasto-{{ loop.index0 }}" role="tab" aria-controls="panel-gasto-{{ loop.index0 }}" aria-selected="{{ 'true' if loop.first else 'false' }}" data-grupo="gastos" data-panel="panel-gasto-{{ loop.index0 }}" data-etiqueta="{{ grupo.componente }}" onclick="activarPanelAgrupado('gastos','panel-gasto-{{ loop.index0 }}',this)">
+    <span class="agrup-num">{{ '%02d'|format(loop.index) }}</span><span class="agrup-txt"><b>{{ grupo.componente }}</b><small>{{ grupo.detalle }}</small></span>
+  </button>
+  {% endfor %}
+</div>
+{% endif %}
+
 <div class="card">
   <div class="card-head between">
     <form method="get" class="filters">
@@ -18,11 +32,12 @@
     </form>
     <div>
       <span class="badge badge-blue">Solo órdenes devengadas</span>
-      <a class="btn btn-primary btn-sm" target="_blank" href="{{ url_for('imprimir_manifiesto', mes=mes, anio=anio) }}" title="Imprimir Manifiesto de Gasto"><i class="bi bi-printer"></i> Imprimir</a>
+      <a class="btn btn-primary btn-sm" target="_blank" rel="noopener noreferrer" href="{{ url_for('imprimir_manifiesto', mes=mes, anio=anio) }}" title="Imprimir Manifiesto de Gasto"><i class="bi bi-printer"></i> Imprimir</a>
     </div>
   </div>
 
   {% for key, grupo in grupos.items() %}
+  <div id="panel-gasto-{{ loop.index0 }}" class="agrup-panel" data-grupo="gastos" role="tabpanel" aria-labelledby="tab-gasto-{{ loop.index0 }}" {{ 'hidden' if not loop.first }}>
   <div class="grupo">
     <div class="grupo-head">
       <div>
@@ -45,7 +60,7 @@
               <span>SIAF {{ g.siaf }}</span>
               <i class="bi bi-dot"></i>
               <span>{{ g.tipo_doc }} N° {{ g.num_doc }}</span>
-              {% if g.pecosa %}<span class="badge badge-orange">Pecosa {{ g.pecosa }}</span>{% endif %}
+              {% if g.pecosa %}<span class="badge badge-orange">PeCOSA {{ g.pecosa }}</span>{% endif %}
             </div>
           </div>
         </div>
@@ -84,6 +99,7 @@
       </div>
     </div>
     {% endfor %}
+  </div>
   </div>
   {% else %}
   <div class="empty-state">

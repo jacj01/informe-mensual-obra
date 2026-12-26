@@ -19,7 +19,7 @@
           <i class="bi bi-dot"></i>
           <span>{{ g.fecha.strftime("%d/%m/%Y") if g.fecha else '' }}</span>
           <i class="bi bi-dot"></i>
-          <span>{{ g.detalles|length }} material(es)</span>
+          <span>{{ g.detalles|length }} material{{ 'es' if g.detalles|length != 1 }}</span>
         </div>
       </div>
     </div>

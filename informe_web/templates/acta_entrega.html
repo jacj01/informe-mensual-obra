@@ -57,7 +57,7 @@
     <div class="card-head between">
       <h2><i class="bi bi-file-earmark-diff"></i> Acta de entrega</h2>
       <div style="display:flex;gap:8px;align-items:center">
-        <a class="btn btn-print" id="btn-hoja-impresion" href="{{ url_for('acta_entrega_imprimir', fecha=fecha_iso, hora=hora, entrega=entrega, recibe=recibe, cargo_entrega=cargo_entrega, cargo_recibe=cargo_recibe, n_acta=n_acta) }}" target="_blank"><i class="bi bi-printer"></i> Hoja de impresión</a>
+        <a class="btn btn-print" id="btn-hoja-impresion" href="{{ url_for('acta_entrega_imprimir', fecha=fecha_iso, hora=hora, entrega=entrega, recibe=recibe, cargo_entrega=cargo_entrega, cargo_recibe=cargo_recibe, n_acta=n_acta) }}" target="_blank" rel="noopener noreferrer"><i class="bi bi-printer"></i> Hoja de impresión</a>
         <a class="btn btn-outline" href="{{ url_for('almacen') }}"><i class="bi bi-arrow-left"></i> Volver al almacén</a>
       </div>
     </div>
@@ -163,7 +163,7 @@
             <td class="num">S/ {% if item.pu %}{% if ((item.pu * 1000000) % 1) != 0 %}{{ "{0:g}".format(item.pu) }}{% else %}{{ "{:,.2f}".format(item.pu) }}{% endif %}{% else %}{{ "{:,.2f}".format(0) }}{% endif %}</td>
             <td class="num strong">{{ "S/ {:,.2f}".format(item.valor) }}</td>
             <td class="ctr">
-              <select class="estado-select" data-material="{{ item.descripcion }}">
+              <select class="estado-select" data-material="{{ item.descripcion }}" aria-label="Estado de {{ item.descripcion }}">
                 <option value="Bueno">Bueno</option>
                 <option value="Operativo">Operativo</option>
                 <option value="Malo">Malo</option>

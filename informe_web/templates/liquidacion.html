@@ -38,7 +38,7 @@
 <div class="card">
   <div class="card-head between">
     <h2><i class="bi bi-cash-stack"></i> Anexo N° 03 - Informe de Liquidación Técnica Financiera</h2>
-    <a class="btn btn-primary" href="{{ url_for('liquidacion_imprimir') }}" target="_blank">
+    <a class="btn btn-primary" href="{{ url_for('liquidacion_imprimir') }}" target="_blank" rel="noopener noreferrer">
       <i class="bi bi-printer"></i> Imprimir Liquidación Financiera</a>
   </div>
   <div class="total-bar">
@@ -177,11 +177,31 @@
     </div>
     <div class="form-actions" style="margin-top:12px">
       <button type="submit" class="btn btn-primary btn-lg"><i class="bi bi-check2-circle"></i> Guardar liquidación</button>
-      <a class="btn btn-outline" href="{{ url_for('liquidacion_imprimir') }}" target="_blank"><i class="bi bi-printer"></i> Ver/imprimir Anexo N° 03</a>
+      <a class="btn btn-outline" href="{{ url_for('liquidacion_imprimir') }}" target="_blank" rel="noopener noreferrer"><i class="bi bi-printer"></i> Ver/imprimir Anexo N° 03</a>
     </div>
   </div>
 </form>
 
+<div class="agrup-step">
+  <b><i class="bi bi-diagram-3"></i> Configuración por expediente</b>
+  <span id="progreso-liquidacion">Bloque 1 de 4 · Memoria y especificaciones</span>
+</div>
+<div class="agrup-tabs" role="tablist" aria-label="Secciones de la liquidación">
+  <button type="button" class="agrup-tab activo" id="tab-liq-memoria" role="tab" aria-controls="panel-liq-memoria" aria-selected="true" data-grupo="liquidacion" data-panel="panel-liq-memoria" data-etiqueta="Memoria y especificaciones" onclick="activarPanelAgrupado('liquidacion','panel-liq-memoria',this)">
+    <span class="agrup-num">01</span><span class="agrup-txt"><b>Memoria y especificaciones</b><small>Datos generales y partidas</small></span>
+  </button>
+  <button type="button" class="agrup-tab" id="tab-liq-eval" role="tab" aria-controls="panel-liq-eval" aria-selected="false" data-grupo="liquidacion" data-panel="panel-liq-eval" data-etiqueta="Evaluación técnica-financiera" onclick="activarPanelAgrupado('liquidacion','panel-liq-eval',this)">
+    <span class="agrup-num">02</span><span class="agrup-txt"><b>Evaluación técnica-financiera</b><small>Metas, metrados y valorización</small></span>
+  </button>
+  <button type="button" class="agrup-tab" id="tab-liq-ejec" role="tab" aria-controls="panel-liq-ejec" aria-selected="false" data-grupo="liquidacion" data-panel="panel-liq-ejec" data-etiqueta="Ejecución presupuestal" onclick="activarPanelAgrupado('liquidacion','panel-liq-ejec',this)">
+    <span class="agrup-num">03</span><span class="agrup-txt"><b>Ejecución presupuestal</b><small>Resumen y balance por costo</small></span>
+  </button>
+  <button type="button" class="agrup-tab" id="tab-liq-cierre" role="tab" aria-controls="panel-liq-cierre" aria-selected="false" data-grupo="liquidacion" data-panel="panel-liq-cierre" data-etiqueta="Conciliación y cierre" onclick="activarPanelAgrupado('liquidacion','panel-liq-cierre',this)">
+    <span class="agrup-num">04</span><span class="agrup-txt"><b>Conciliación y cierre</b><small>Conciliación y conclusiones</small></span>
+  </button>
+</div>
+
+<div id="panel-liq-memoria" class="agrup-panel" data-grupo="liquidacion" role="tabpanel" aria-labelledby="tab-liq-memoria">
 {# ===================== I. MEMORIA DESCRIPTIVA ===================== #}
 <div class="card">
   <div class="card-head"><h2><i class="bi bi-journal-text"></i> I. Memoria Descriptiva</h2></div>
@@ -280,7 +300,9 @@
   <div class="card-head"><h2><i class="bi bi-list-check"></i> II. Especificaciones Técnicas</h2></div>
   {% if I and I.desarrollo %}<div class="sec-texto">{{ I.desarrollo }}</div>{% else %}<div class="sec-texto">(Descripción real de las partidas ejecutadas. Se edita en el Informe Final de Obra.)</div>{% endif %}
 </div>
+</div>
 
+<div id="panel-liq-eval" class="agrup-panel" data-grupo="liquidacion" role="tabpanel" aria-labelledby="tab-liq-eval" hidden>
 {# ===================== III. EVALUACIÓN DE LIQUIDACIÓN ===================== #}
 <div class="card">
   <div class="card-head"><h2><i class="bi bi-clipboard-data"></i> III. Evaluación de Liquidación Técnica - Financiera</h2></div>
@@ -340,7 +362,9 @@
     </table>
   </div>
 </div>
+</div>
 
+<div id="panel-liq-ejec" class="agrup-panel" data-grupo="liquidacion" role="tabpanel" aria-labelledby="tab-liq-ejec" hidden>
 {# ===================== IV. EVALUACIÓN DE EJECUCIÓN PRESUPUESTAL ===================== #}
 <div class="card">
   <div class="card-head"><h2><i class="bi bi-clipboard-check"></i> IV. Evaluación de Ejecución Presupuestal</h2></div>
@@ -429,7 +453,9 @@
     <tr><td class="k">Costo de Inversión</td><td class="v">S/ {{ "{:,.2f}".format(tot.ejecutado) }}</td></tr>
   </table>
 </div>
+</div>
 
+<div id="panel-liq-cierre" class="agrup-panel" data-grupo="liquidacion" role="tabpanel" aria-labelledby="tab-liq-cierre" hidden>
 {# ===================== V. CONCILIACIÓN TÉCNICA - FINANCIERA ===================== #}
 <div class="card">
   <div class="card-head"><h2><i class="bi bi-arrow-left-right"></i> V. Conciliación Técnica - Financiera</h2></div>
@@ -469,6 +495,7 @@
     <tr><td class="k"><strong>COSTO FINAL LIQUIDADO</strong></td><td class="v"><strong>S/ {{ "{:,.2f}".format(costo_final) }}</strong></td></tr>
   </table>
   <div class="note"><i class="bi bi-info-circle"></i> Son: {{ monto_letras(costo_final) }}.</div>
+</div>
 </div>
 
 {% endblock %}

@@ -8,6 +8,7 @@
   {% if error %}
   <div class="alert alert-error"><i class="bi bi-exclamation-triangle-fill"></i> {{ error }}</div>
   {% endif %}
+  <div class="alert alert-warning" id="alerta-fecha-almacen" role="alert" style="display:none"></div>
   <div class="card">
     <div class="card-head between">
       <h2><i class="bi bi-box-seam"></i> {{ 'Editar movimiento' if m.id else 'Nuevo movimiento' }}</h2>
@@ -19,8 +20,10 @@
       <div class="field full">
         <label for="desc-input">Descripción del insumo / material</label>
         <div class="autocomplete-wrap">
-          <input type="text" name="descripcion" id="desc-input" value="{{ m.descripcion }}" autocomplete="off" placeholder="Escriba para buscar un material..." required {% if bloquear_descripcion %}readonly{% endif %}>
-          <div class="autocomplete-list" id="desc-list"></div>
+          <input type="text" name="descripcion" id="desc-input" value="{{ m.descripcion }}" autocomplete="off" placeholder="Escriba para buscar un material..." required
+                 role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="desc-list" aria-activedescendant=""
+                 {% if bloquear_descripcion %}readonly{% endif %}>
+          <div class="autocomplete-list" id="desc-list" role="listbox" aria-label="Materiales sugeridos"></div>
           {% if bloquear_descripcion %}
           <input type="hidden" name="desc_bloqueada" value="1">
           <div class="field-hint">Descripción bloqueada: corresponde al material ya registrado. Para un material nuevo use "Nuevo material".</div>
@@ -45,25 +48,20 @@
         <input type="date" name="fecha" id="f-af-fecha" value="{{ m.fecha.strftime('%Y-%m-%d') if m.fecha else '' }}" required>
       </div>
       <div class="field">
-        <label for="und-input">Unidad de medida</label>
-        <input type="text" name="und" id="und-input" value="{{ m.und }}" list="lista-unds">
-        <datalist id="lista-unds">
-          {% for u in ['UND', 'KG', 'M', 'M2', 'M3', 'GLN', 'BOLSA', 'U'] %}
-          <option value="{{ u }}"></option>
-          {% endfor %}
-        </datalist>
+        <label for="und-input">Unidad de medida <i class="bi bi-lock-fill lock-ico"></i></label>
+        <input type="text" name="und" id="und-input" value="{{ m.und or 'UND' }}" readonly>
       </div>
       <div class="field">
         <label for="f-af-cantidad">Cantidad</label>
         <input type="number" step="0.01" name="cantidad" id="f-af-cantidad" value="{{ m.cantidad }}" min="0">
       </div>
       <div class="field">
-        <label for="precio-input">Precio unitario (S/)</label>
+        <label for="precio-input">Precio unitario (S/) <i class="bi bi-lock-fill lock-ico" id="lock-precio" style="{{ 'display:none' if es_entrada else '' }}"></i></label>
         <div class="precio-wrapper">
-          <input type="text" inputmode="decimal" class="monto" data-decimales="6" step="0.000001" min="0" name="precio_unitario" id="precio-input" value="{{ m.precio_unitario or '' }}" autocomplete="off" placeholder="0.00">
+          <input type="text" inputmode="decimal" class="monto" data-decimales="6" step="0.000001" min="0" name="precio_unitario" id="precio-input" value="{{ m.precio_unitario or '' }}" autocomplete="off" placeholder="0.00" {% if not es_entrada %}readonly{% endif %}>
           <select name="precio_unitario" id="precio-select" style="display:none"></select>
         </div>
-        <div class="field-hint">Precio completado automáticamente según el material seleccionado.</div>
+        <div class="field-hint" id="precio-hint">{{ 'Puede ingresar o editar el precio unitario de entrada.' if es_entrada else 'Precio bloqueado en salida; se completa automáticamente según el material.' }}</div>
       </div>
       <div class="field campo-entrada">
         <label for="numero-doc-input">N° OC</label>
@@ -75,7 +73,7 @@
         <input type="text" name="numero_siaf" id="numero-siaf-input" value="{{ m.numero_siaf }}" placeholder="Ej.: 2026-123456">
       </div>
       <div class="field campo-entrada">
-        <label for="f-af-pecosa">N° de Pecosa o Guía de Remisión</label>
+        <label for="f-af-pecosa">N° de PeCOSA o Guía de Remisión</label>
         <input type="text" name="pecosa_guia" id="f-af-pecosa" value="{{ m.pecosa_guia }}" placeholder="Ej.: P-0001">
       </div>
       <div class="field campo-entrada">
@@ -126,8 +124,12 @@
   const esNuevo = {{ 1 if not m.id else 0 }};
   const ocList = {{ oc_list | tojson }};
   const saldoMaterial = {{ saldo_material | tojson }};
+  const ultimasSalidas = {{ (ultimas_salidas or {}) | tojson }};
 
   const tipoSel = document.getElementById('tipo-sel');
+  const fechaInp = document.getElementById('f-af-fecha');
+  const alertaFecha = document.getElementById('alerta-fecha-almacen');
+  const btnGuardar = document.querySelector('form.form-panel button[type="submit"]');
   const descInp = document.getElementById('desc-input');
   const undInp = document.getElementById('und-input');
   const respInp = document.getElementById('resp-input');
@@ -158,6 +160,15 @@
     }
     const btnOc = document.getElementById('btn-oc');
     if (btnOc) btnOc.style.display = esEnt ? '' : 'none';
+    const lockPrecio = document.getElementById('lock-precio');
+    const precioHint = document.getElementById('precio-hint');
+    if (lockPrecio) lockPrecio.style.display = esEnt ? 'none' : '';
+    if (precioInput) precioInput.readOnly = !esEnt;
+    if (precioHint) {
+      precioHint.textContent = esEnt
+        ? 'Puede ingresar o editar el precio unitario de entrada.'
+        : 'Precio bloqueado en salida; se completa automáticamente según el material.';
+    }
   }
 
   function aplicarOCPorDefecto() {
@@ -214,14 +225,14 @@
       precioSelect.disabled = false;
     } else if (lista.length === 1) {
       precioInput.value = lista[0];
-      precioInput.readOnly = false;
+      precioInput.readOnly = (tipoSel.value !== 'E');
       precioInput.disabled = false;
       precioInput.style.display = '';
       precioSelect.style.display = 'none';
       precioSelect.disabled = true;
     } else {
       if (!precioActual) precioInput.value = '';
-      precioInput.readOnly = false;
+      precioInput.readOnly = (tipoSel.value !== 'E');
       precioInput.disabled = false;
       precioInput.style.display = '';
       precioSelect.style.display = 'none';
@@ -235,32 +246,72 @@
   let descMatches = [];
   let descIdx = -1;
 
-  function resaltarDesc(idx) {
-    Array.prototype.forEach.call(descList.children, function (el, i) {
-      el.classList.toggle('active', i === idx);
+  function ocultarMateriales() {
+    descList.style.display = 'none';
+    descInp.setAttribute('aria-expanded', 'false');
+    descInp.removeAttribute('aria-activedescendant');
+    descIdx = -1;
+    Array.prototype.forEach.call(descList.children, function (el) {
+      el.classList.remove('active');
+      el.setAttribute('aria-selected', 'false');
     });
+  }
+
+  function resaltarDesc(idx) {
+    descIdx = idx;
+    Array.prototype.forEach.call(descList.children, function (el, i) {
+      var activo = i === idx;
+      el.classList.toggle('active', activo);
+      el.setAttribute('aria-selected', activo ? 'true' : 'false');
+      if (activo) descInp.setAttribute('aria-activedescendant', el.id);
+    });
+  }
+
+  function validarFechaContraSalida() {
+    if (!fechaInp || !alertaFecha) return true;
+    const mat = (descInp.value || '').replace(/\s+/g, ' ').trim().toUpperCase();
+    const ult = ultimasSalidas[mat];
+    const f = fechaInp.value;
+    if (ult && f && f < ult) {
+      const partesU = ult.split('-');
+      const partesF = f.split('-');
+      const fFmt = partesF.length === 3 ? (partesF[2] + '/' + partesF[1] + '/' + partesF[0]) : f;
+      const uFmt = partesU.length === 3 ? (partesU[2] + '/' + partesU[1] + '/' + partesU[0]) : ult;
+      const accion = tipoSel.value === 'S' ? 'la salida' : 'el ingreso';
+      alertaFecha.innerHTML = '<i class="bi bi-exclamation-triangle-fill"></i> No se puede registrar ' + accion +
+        ' con fecha <b>' + fFmt + '</b> porque es menor a la última salida registrada (<b>' + uFmt + '</b>) de este material.';
+      alertaFecha.style.display = '';
+      if (btnGuardar) btnGuardar.disabled = true;
+      return false;
+    }
+    alertaFecha.style.display = 'none';
+    if (btnGuardar) btnGuardar.disabled = false;
+    return true;
   }
 
   function seleccionarMaterial(par) {
     descInp.value = par[0];
-    if (!undInp.value || undInp.value.trim() === '') {
-      undInp.value = par[1] || 'UND';
-    }
-    descList.style.display = 'none';
+    undInp.value = par[1] || 'UND';
+    ocultarMateriales();
     aplicarPrecios();
+    validarFechaContraSalida();
   }
 
   function mostrarMateriales(matches) {
     descMatches = matches;
     descIdx = -1;
+    descInp.removeAttribute('aria-activedescendant');
     descList.innerHTML = '';
     if (!matches.length) {
-      descList.style.display = 'none';
+      ocultarMateriales();
       return;
     }
-    matches.forEach(function (par) {
+    matches.forEach(function (par, i) {
       const it = document.createElement('div');
       it.className = 'autocomplete-item';
+      it.id = 'desc-opt-' + i;
+      it.setAttribute('role', 'option');
+      it.setAttribute('aria-selected', 'false');
       const txt = document.createElement('span');
       txt.textContent = par[0];
       it.appendChild(txt);
@@ -275,6 +326,7 @@
       descList.appendChild(it);
     });
     descList.style.display = 'block';
+    descInp.setAttribute('aria-expanded', 'true');
   }
 
   function buscarMateriales() {
@@ -298,22 +350,30 @@
   if (ocInp) ocInp.addEventListener('input', buscarMateriales);
   descInp.addEventListener('keydown', function (e) {
     const total = descList.children.length;
-    if (total === 0) return;
+    if (e.key === 'Escape') {
+      ocultarMateriales();
+      return;
+    }
+    if (total === 0 || descList.style.display !== 'block') return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      descIdx = (descIdx + 1) % total;
-      resaltarDesc(descIdx);
+      resaltarDesc((descIdx + 1) % total);
       descList.children[descIdx].scrollIntoView({ block: 'nearest' });
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      descIdx = (descIdx - 1 + total) % total;
-      resaltarDesc(descIdx);
+      resaltarDesc((descIdx - 1 + total) % total);
       descList.children[descIdx].scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      resaltarDesc(0);
+      descList.children[0].scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      resaltarDesc(total - 1);
+      descList.children[total - 1].scrollIntoView({ block: 'nearest' });
     } else if (e.key === 'Enter' && descIdx >= 0) {
       e.preventDefault();
       seleccionarMaterial(descMatches[descIdx]);
-    } else if (e.key === 'Escape') {
-      descList.style.display = 'none';
     }
   });
   descInp.addEventListener('change', function () {
@@ -329,13 +389,21 @@
     if (!descEl) return;
     const wrap = descEl.closest('.autocomplete-wrap');
     if (wrap && !wrap.contains(e.target)) {
-      descList.style.display = 'none';
+      ocultarMateriales();
     }
   });
+
+  if (fechaInp) {
+    fechaInp.addEventListener('change', validarFechaContraSalida);
+    fechaInp.addEventListener('input', validarFechaContraSalida);
+  }
+  tipoSel.addEventListener('change', validarFechaContraSalida);
+  descInp.addEventListener('input', validarFechaContraSalida);
 
   aplicarTipo();
   aplicarPrecios();
   aplicarOCPorDefecto();
+  validarFechaContraSalida();
 
   const modal = document.getElementById('modal');
   if (modal) modal.querySelector('.modal-box').classList.add('lg');

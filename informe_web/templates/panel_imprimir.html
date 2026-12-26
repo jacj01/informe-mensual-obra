@@ -7,7 +7,7 @@
 <meta name="description" content="Resumen financiero imprimible del informe mensual de obra - {{ d.mes_nombre }} {{ d.anio }}.">
 <title>Informe Mensual {{ d.mes_nombre }} {{ d.anio }} - Resumen Financiero</title>
 <link rel="icon" href="{{ url_for('static', filename='img/Logo.png') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/print.css', v=16) }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/print.css', v=30) }}">
 {{ tema_css|safe }}
 <style>
   .hoja { box-sizing: border-box; width: 210mm; min-height: 297mm; padding: 19.1mm 17.8mm; margin: 0 auto; background: #fff; overflow-x: hidden; }
@@ -20,7 +20,7 @@
   table.tabla td.ctr { text-align: center; white-space: nowrap; }
   table.tabla td strong { font-weight: 800; }
   tr.fila-sub td { background: rgba(var(--azul-rgb), .10); color: var(--azul-osc); font-weight: 700; font-size: 8pt; text-transform: uppercase; }
-  tr.fila-total td { background: rgba(var(--azul-rgb), .18); color: var(--azul-osc); font-weight: 800; font-size: 8.2pt; }
+  tr.fila-total td { background: var(--azul-osc); color: #fff; font-weight: 800; font-size: 8.2pt; }
   table.tabla.tabla-ancha th, table.tabla.tabla-ancha td { font-size: 7.3pt; padding: 1.5px 2px; }
 
   .panel-main { text-align: center; font-size: 13pt; font-weight: 800; color: var(--azul);
@@ -129,6 +129,7 @@
     </div>
     <div class="enc-der">
       <div class="periodo">PERIODO: {{ d.mes_nombre }} - {{ d.anio }}</div>
+      <div class="num-doc" style="margin-top:6px">PANEL</div>
     </div>
   </div>
 
@@ -198,7 +199,7 @@
       <div class="pv-val">{{ d.p.aprobacion or '' }}{% if d.p.fecha_aprobacion %}, de fecha {{ d.p.fecha_aprobacion|fecha_larga }}{% endif %}.</div>
     </div>
     <div class="pv-line">
-      <div class="pv-lab">Presupuesto Seg&uacute;n Expediente Tecnico</div>
+      <div class="pv-lab">Presupuesto Seg&uacute;n Expediente T&eacute;cnico</div>
       <div class="pv-val">S/ {{ "{:,.2f}".format(d.presupuesto_et) }}</div>
     </div>
     <div class="pv-line">

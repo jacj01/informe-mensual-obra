@@ -21,7 +21,7 @@
         <i class="bi bi-list-check"></i> Ingresar Actividades</a>
       <a class="btn btn-outline" href="{{ url_for('anexos', mes=mes, anio=anio) }}">
         <i class="bi bi-journal-check"></i> Anexos Directiva 017</a>
-      <a class="btn btn-primary" href="{{ url_for('imprimir_panel', mes=mes, anio=anio) }}" target="_blank">
+      <a class="btn btn-primary" href="{{ url_for('imprimir_panel', mes=mes, anio=anio) }}" target="_blank" rel="noopener noreferrer">
         <i class="bi bi-clipboard-data"></i> Resumen Financiero</a>
     </div>
   </div>
@@ -36,8 +36,8 @@
   <div class="card">
     <div class="card-head between"><h2>EJECUCIÓN PRESUPUESTAL MENSUAL - {{ MESES[mes-1] }} {{ anio }}</h2>
       <div style="display:flex;gap:8px">
-        <a class="btn btn-primary" href="{{ url_for('fe05_excel', mes=mes, anio=anio) }}" target="_blank"><i class="bi bi-file-earmark-excel"></i> Excel</a>
-        <a class="btn btn-primary" href="{{ url_for('imprimir_fe05', mes=mes, anio=anio) }}" target="_blank"><i class="bi bi-printer"></i> Imprimir</a>
+        <a class="btn btn-primary" href="{{ url_for('fe05_excel', mes=mes, anio=anio) }}" target="_blank" rel="noopener noreferrer"><i class="bi bi-file-earmark-excel"></i> Excel</a>
+        <a class="btn btn-primary" href="{{ url_for('imprimir_fe05', mes=mes, anio=anio) }}" target="_blank" rel="noopener noreferrer"><i class="bi bi-printer"></i> Imprimir</a>
       </div>
     </div>
     {% for sec in secciones %}
@@ -107,8 +107,8 @@
   <div class="card">
     <div class="card-head between"><h2>CUADRO COMPARATIVO PRESUPUESTO ANALÍTICO APROBADO Y EJECUTADO</h2>
       <div style="display:flex;gap:8px">
-        <a class="btn btn-primary" href="{{ url_for('fe06_excel', mes=mes, anio=anio) }}" target="_blank"><i class="bi bi-file-earmark-excel"></i> Excel</a>
-        <a class="btn btn-primary" href="{{ url_for('imprimir_fe06', mes=mes, anio=anio) }}" target="_blank"><i class="bi bi-printer"></i> Imprimir</a>
+        <a class="btn btn-primary" href="{{ url_for('fe06_excel', mes=mes, anio=anio) }}" target="_blank" rel="noopener noreferrer"><i class="bi bi-file-earmark-excel"></i> Excel</a>
+        <a class="btn btn-primary" href="{{ url_for('imprimir_fe06', mes=mes, anio=anio) }}" target="_blank" rel="noopener noreferrer"><i class="bi bi-printer"></i> Imprimir</a>
       </div>
     </div>
     {% set _num_ant = p.num_anios_anteriores if p.num_anios_anteriores is not none else 3 %}
@@ -121,7 +121,7 @@
           <th>Especif. de gasto</th><th>Detalle</th>
           <th class="num">Exp. Técnico</th>
           {% if p.incluir_anios_anteriores %}{% for yr in anios_ant %}<th class="num">{{ yr }}</th>{% endfor %}{% endif %}
-          <th class="num">PIM 2026</th>
+          <th class="num">PIM {{ anio }}</th>
           {% for m in meses_vis %}<th class="num">{{ MESES[m-1][:3] }}</th>{% endfor %}
           <th class="num">Ejec. {{ anio }}</th><th class="num">%</th>
           <th class="num">Saldo {{ anio }}</th>

@@ -10,6 +10,7 @@
   <meta name="author" content="INGENIERIA DE LA CONSTRUCCION PROYECTOS Y ASESORIA S.A.C.">
   <meta name="application-name" content="Informe Mensual de Obra">
   <meta name="theme-color" content="{{ tema_color or '#1b3a6b' }}">
+  <meta name="color-scheme" content="light dark">
   <link rel="canonical" href="{{ request.base_url }}">
   <link rel="icon" href="{{ url_for('static', filename='img/Logo.png', v=4) }}">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/Logo.png', v=4) }}">
@@ -29,7 +30,7 @@
   <meta name="twitter:image" content="{{ url_for('static', filename='img/Logo.png', _external=True, v=4) }}">
   <meta name="twitter:image:alt" content="Logotipo de Informe Mensual de Obra">
   <title>{% block title %}Informe Mensual de Obra{% endblock %}{% if p and p.entidad %} | {{ p.entidad }}{% endif %}</title>
-  <!--{% block meta_description %}{% endblock %}-->
+  {% if false %}{% block meta_description %}{% endblock %}{% endif %}
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -60,6 +61,30 @@
     }
     {% endif %}
   }
+  </script>
+  <script>
+    // Diálogos del aplicativo: guardan el control que los abrió y lo restauran al cerrar.
+    window.abrirDialogo = function (dialogo, selectorFoco) {
+      if (!dialogo) return;
+      var clase = dialogo.classList.contains('modal') ? 'open' : 'active';
+      if (!dialogo.classList.contains(clase)) {
+        dialogo._focoPrevioDialogo = document.activeElement;
+        dialogo._claseDialogo = clase;
+        dialogo.classList.add(clase);
+      }
+      var objetivo = selectorFoco ? dialogo.querySelector(selectorFoco) :
+        dialogo.querySelector('input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])');
+      if (objetivo && typeof objetivo.focus === 'function') objetivo.focus();
+    };
+    window.cerrarDialogo = function (dialogo) {
+      if (!dialogo) return;
+      var clase = dialogo._claseDialogo || (dialogo.classList.contains('active') ? 'active' : 'open');
+      dialogo.classList.remove(clase);
+      var previo = dialogo._focoPrevioDialogo;
+      delete dialogo._focoPrevioDialogo;
+      delete dialogo._claseDialogo;
+      if (previo && document.contains(previo) && typeof previo.focus === 'function') previo.focus();
+    };
   </script>
   {% if es_admin_actual() %}<script>
     // --- Gestor de actualizaciones (solo admin/super) ---
@@ -100,15 +125,13 @@
     window.abrirModalActualizacion = function () {
       var m = document.getElementById('modalUpd');
       if (!m) return;
-      m.classList.add('active');
+      window.abrirDialogo(m, '.modal-close');
       // Reset UI
       _updShow('updEstadoBuscando');
       _updBtn('updBtnCerrar', true);
       _updBtn('updBtnInstalar', false);
       _updBtn('updBtnReiniciar', false);
       _updDownloadUrl = '';
-      var c = document.querySelector('#modalUpd .modal-close');
-      if (c) c.focus();
       // Fetch version info
       fetch('/api/actualizacion', { credentials: 'same-origin' })
         .then(function(r) {
@@ -146,7 +169,7 @@
 
     window.cerrarModalActualizacion = function () {
       var m = document.getElementById('modalUpd');
-      if (m) m.classList.remove('active');
+      if (m) window.cerrarDialogo(m);
       clearTimeout(_pollTimer);
     };
 
@@ -272,7 +295,7 @@
     };
     document.addEventListener('DOMContentLoaded', function () { window._checkAuto(); });
 
-    // --- Publicar nueva versión (Super Usuario) ---
+    // --- Publicar nueva versión (cuenta de gestión) ---
     window._verActual = '{{ version_actual }}';
     window._proximaVersion = function (v) {
       var m = String(v || '').match(/(\d+)\.(\d+)\.(\d+)/);
@@ -282,10 +305,9 @@
     window.abrirModalPublicar = function () {
       var m = document.getElementById('modalPub');
       if (!m) return;
-      m.classList.add('active');
+      window.abrirDialogo(m, '#pubVer');
       document.getElementById('pubVer').value = window._proximaVersion(window._verActual || '');
       document.getElementById('pubMsj').value = "";
-      document.getElementById('pubVer').focus();
       // Sugerir la version siguiente a la ULTIMA publicada en GitHub, tomando
       // la mayor entre version_actual y el release remoto (evita republicar una
       // version que ya existe si otro equipo publico algo mas reciente).
@@ -307,7 +329,7 @@
     };
     window.cerrarModalPublicar = function () {
       var m = document.getElementById('modalPub');
-      if (m) m.classList.remove('active');
+      if (m) window.cerrarDialogo(m);
     };
     window.publicarNuevaVersion = function () { window.abrirModalPublicar(); };
     window._enviarPublicar = function () {
@@ -370,8 +392,47 @@
     }
   </script>{% endif %}
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.min.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v={{ version_actual }}.10">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v={{ version_actual }}.57">
   {{ tema_css|safe }}
+  <script>
+    // Vista A ("Sereno") por defecto; la C ("Centro de control") se guarda en el navegador.
+    (function () {
+      try {
+        var m = localStorage.getItem('informe_modo');
+        if (m === 'oscuro' || m === 'claro') document.documentElement.dataset.modo = m;
+      } catch (e) {}
+    })();
+    window.sincronizarColorNavegador = function () {
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (!meta) return;
+      var estilos = getComputedStyle(document.documentElement);
+      var color = estilos.getPropertyValue('--tema-canvas').trim() ||
+                  estilos.getPropertyValue('--modo-bg').trim();
+      if (color) meta.setAttribute('content', color);
+    };
+    window.actualizarBotonModo = function () {
+      var oscuro = document.documentElement.dataset.modo === 'oscuro';
+      var icono = document.getElementById('modeIcon');
+      var etiqueta = document.getElementById('modeLabel');
+      var boton = document.getElementById('modeToggle');
+      if (icono) icono.className = 'bi ' + (oscuro ? 'bi-moon-stars' : 'bi-sun');
+      if (etiqueta) etiqueta.textContent = oscuro ? 'Control' : 'Sereno';
+      if (boton) boton.setAttribute('aria-label', oscuro
+        ? 'Volver a la vista Serena' : 'Cambiar a Centro de control');
+      window.sincronizarColorNavegador();
+    };
+    window.cambiarModo = function () {
+      var nuevo = document.documentElement.dataset.modo === 'oscuro' ? 'claro' : 'oscuro';
+      document.documentElement.dataset.modo = nuevo;
+      try { localStorage.setItem('informe_modo', nuevo); } catch (e) {}
+      // En Datos del Proyecto el color se aplica en vivo: sincroniza los tokens del modo elegido.
+      if (typeof window.aplicarTemaVisual === 'function' && window.temaActual) {
+        window.aplicarTemaVisual(window.temaActual);
+      }
+      window.actualizarBotonModo();
+    };
+    document.addEventListener('DOMContentLoaded', window.actualizarBotonModo);
+  </script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -393,93 +454,122 @@
 <body>
   <aside class="sidebar" id="sidebar">
     <div class="brand">
-      <div class="brand-logo"><img src="{{ url_for('static', filename='img/Logo.png', v=4) }}" alt="Logo"></div>
+      <div class="brand-logo"><img src="{{ url_for('static', filename='img/Logo.png', v=4) }}" alt="Logo de Informe Mensual de Obra"></div>
       <div>
         <div class="brand-title">Informe Mensual de Obra</div>
         <div class="brand-sub">{{ p.meta if p else '' }}</div>
       </div>
     </div>
-    <nav class="nav">
-      <a class="nav-link {{ 'active' if active == 'dashboard' }}" href="{{ url_for('dashboard') }}">
-        <i class="bi bi-speedometer2"></i> <span>Inicio</span>
-      </a>
-      {% if not usuario or usuario.rol == 'Administrador' or 'cabecera' in permisos_usuario %}
-      <a class="nav-link {{ 'active' if active == 'cabecera' }}" href="{{ url_for('cabecera') }}">
-        <i class="bi bi-card-heading"></i> <span>Datos del Proyecto</span>
-      </a>
-      {% endif %}
-      {% if not usuario or usuario.rol == 'Administrador' or 'ordenes' in permisos_usuario %}
-      <a class="nav-link {{ 'active' if active == 'ordenes' }}" href="{{ url_for('ordenes') }}">
-        <i class="bi bi-bag-check"></i> <span>Ingreso de O/C o O/S</span>
-      </a>
-      {% endif %}
-      {% if not usuario or usuario.rol == 'Administrador' or 'gastos' in permisos_usuario %}
-      <a class="nav-link {{ 'active' if active == 'gastos' }}" href="{{ url_for('gastos') }}">
-        <i class="bi bi-receipt"></i> <span>Manifiesto de Gastos</span>
-      </a>
-      {% endif %}
-      {% if not usuario or usuario.rol == 'Administrador' or 'formatos' in permisos_usuario %}
-      <a class="nav-link {{ 'active' if active == 'formatos' }}" href="{{ url_for('formatos') }}">
-        <i class="bi bi-file-earmark-spreadsheet"></i> <span>Formatos Financiero</span>
-      </a>
-      {% endif %}
-      {% if not usuario or usuario.rol == 'Administrador' or 'almacen' in permisos_usuario %}
-      <a class="nav-link {{ 'active' if active == 'almacen' }}" href="{{ url_for('almacen') }}">
-        <i class="bi bi-box-seam"></i> <span>Almacén de Obra</span>
-      </a>
-      {% endif %}
-      {% if not usuario or usuario.rol == 'Administrador' or 'caja_chica' in permisos_usuario %}
-      <a class="nav-link {{ 'active' if active == 'caja_chica' }}" href="{{ url_for('caja_chica') }}">
-        <i class="bi bi-wallet2"></i> <span>Caja Chica (Rendiciones)</span>
-      </a>
-      {% endif %}
-      {% if not usuario or usuario.rol == 'Administrador' or 'tareo' in permisos_usuario %}
-      <a class="nav-link {{ 'active' if active == 'tareo' }}" href="{{ url_for('tareo') }}">
-        <i class="bi bi-clipboard-data"></i> <span>Tareo y Planilla</span>
-      </a>
-      {% endif %}
-      {% if not usuario or usuario.rol == 'Administrador' or 'liquidacion' in permisos_usuario %}
-      <a class="nav-link nav-sub {{ 'active' if active == 'liquidacion' }}" href="{{ url_for('liquidacion') }}">
-        <i class="bi bi-cash-stack"></i> <span>Liquidación Financiera de Obra</span>
-      </a>
-      {% endif %}
-      {% if not usuario or usuario.rol == 'Administrador' or 'informe_final' in permisos_usuario %}
-      <a class="nav-link nav-sub {{ 'active' if active == 'informe_final' }}" href="{{ url_for('informe_final') }}">
-        <i class="bi bi-file-earmark-text"></i> <span>Informe Financiero Final de Obra</span>
-      </a>
-      {% endif %}
-      {% if not usuario or usuario.rol == 'Administrador' or 'formatos' in permisos_usuario %}
-      <a class="nav-link {{ 'active' if active == 'anexos' }}" href="{{ url_for('anexos') }}">
-        <i class="bi bi-journal-check"></i> <span>Anexos Directiva 017</span>
-      </a>
-      {% endif %}
-      {% if not usuario or usuario.rol == 'Administrador' or 'configuracion' in permisos_usuario %}
-      <a class="nav-link {{ 'active' if active == 'configuracion' }}" href="{{ url_for('configuracion') }}">
-        <i class="bi bi-sliders"></i> <span>Configuración Presupuestal</span>
-      </a>
-      {% endif %}
-      {% if usuario and usuario.rol in ['Administrador', 'Super Usuario'] %}
-      <a class="nav-link {{ 'active' if active == 'usuarios' }}" href="{{ url_for('usuarios') }}">
-        <i class="bi bi-person-gear"></i> <span>Gestión de Usuarios</span>
-      </a>
-      {% endif %}
-      {% if usuario and usuario.rol == 'Super Usuario' %}
-      <a class="nav-link {{ 'active' if active == 'suscripcion' }}" href="{{ url_for('suscripcion') }}">
-        <i class="bi bi-credit-card-2-front"></i> <span>Suscripción</span>
-      </a>
-      {% endif %}
-      {% if not usuario or usuario.rol == 'Administrador' or 'respaldo' in permisos_usuario %}
-      <a class="nav-link {{ 'active' if active == 'respaldo' }}" href="{{ url_for('respaldo') }}">
-        <i class="bi bi-database"></i> <span>Respaldo de Datos</span>
-      </a>
-      {% endif %}
+    <nav class="nav" aria-label="Navegación principal">
+      <details class="nav-cluster" data-seccion="Panel">
+        <summary class="nav-cluster-titulo">Panel</summary>
+        <div class="nav-cluster-links">
+          <a class="nav-link {{ 'active' if active == 'dashboard' }}" href="{{ url_for('dashboard') }}">
+            <i class="bi bi-speedometer2"></i> <span>Inicio</span>
+          </a>
+        </div>
+      </details>
+
+      <details class="nav-cluster" data-seccion="Operación">
+        <summary class="nav-cluster-titulo">Operación</summary>
+        <div class="nav-cluster-links">
+          {% if not usuario or usuario.rol == 'Administrador' or 'cabecera' in permisos_usuario %}
+          <a class="nav-link {{ 'active' if active == 'cabecera' }}" href="{{ url_for('cabecera') }}">
+            <i class="bi bi-card-heading"></i> <span>Datos del Proyecto</span>
+          </a>
+          {% endif %}
+          {% if not usuario or usuario.rol == 'Administrador' or 'ordenes' in permisos_usuario %}
+          <a class="nav-link {{ 'active' if active == 'ordenes' }}" href="{{ url_for('ordenes') }}">
+            <i class="bi bi-bag-check"></i> <span>Ingreso de O/C o O/S</span>
+          </a>
+          {% endif %}
+          {% if not usuario or usuario.rol == 'Administrador' or 'gastos' in permisos_usuario %}
+          <a class="nav-link {{ 'active' if active == 'gastos' }}" href="{{ url_for('gastos') }}">
+            <i class="bi bi-receipt"></i> <span>Manifiesto de Gastos</span>
+          </a>
+          {% endif %}
+          {% if not usuario or usuario.rol == 'Administrador' or 'formatos' in permisos_usuario %}
+          <a class="nav-link {{ 'active' if active == 'formatos' }}" href="{{ url_for('formatos') }}">
+            <i class="bi bi-file-earmark-spreadsheet"></i> <span>Formatos Financiero</span>
+          </a>
+          {% endif %}
+          {% if not usuario or usuario.rol == 'Administrador' or 'almacen' in permisos_usuario %}
+          <a class="nav-link {{ 'active' if active == 'almacen' }}" href="{{ url_for('almacen') }}">
+            <i class="bi bi-box-seam"></i> <span>Almacén de Obra</span>
+          </a>
+          {% endif %}
+          {% if not usuario or usuario.rol == 'Administrador' or 'caja_chica' in permisos_usuario %}
+          <a class="nav-link {{ 'active' if active == 'caja_chica' }}" href="{{ url_for('caja_chica') }}">
+            <i class="bi bi-wallet2"></i> <span>Caja Chica (Rendiciones)</span>
+          </a>
+          {% endif %}
+          {% if not usuario or usuario.rol == 'Administrador' or 'tareo' in permisos_usuario %}
+          <a class="nav-link {{ 'active' if active == 'tareo' }}" href="{{ url_for('tareo') }}">
+            <i class="bi bi-clipboard-data"></i> <span>Tareo y Planilla</span>
+          </a>
+          {% endif %}
+        </div>
+      </details>
+
+      <details class="nav-cluster" data-seccion="Cierre">
+        <summary class="nav-cluster-titulo">Cierre</summary>
+        <div class="nav-cluster-links">
+          {% if not usuario or usuario.rol == 'Administrador' or 'liquidacion' in permisos_usuario %}
+          <a class="nav-link nav-sub {{ 'active' if active == 'liquidacion' }}" href="{{ url_for('liquidacion') }}">
+            <i class="bi bi-cash-stack"></i> <span>Liquidación Financiera de Obra</span>
+          </a>
+          {% endif %}
+          {% if not usuario or usuario.rol == 'Administrador' or 'informe_final' in permisos_usuario %}
+          <a class="nav-link nav-sub {{ 'active' if active == 'informe_final' }}" href="{{ url_for('informe_final') }}">
+            <i class="bi bi-file-earmark-text"></i> <span>Informe Financiero Final de Obra</span>
+          </a>
+          {% endif %}
+          {% if not usuario or usuario.rol == 'Administrador' or 'formatos' in permisos_usuario %}
+          <a class="nav-link {{ 'active' if active == 'anexos' }}" href="{{ url_for('anexos') }}">
+            <i class="bi bi-journal-check"></i> <span>Anexos Directiva 017</span>
+          </a>
+          {% endif %}
+        </div>
+      </details>
+
+      <details class="nav-cluster" data-seccion="Sistema">
+        <summary class="nav-cluster-titulo">Sistema</summary>
+        <div class="nav-cluster-links">
+          {% if not usuario or usuario.rol == 'Administrador' or 'configuracion' in permisos_usuario %}
+          <a class="nav-link {{ 'active' if active == 'configuracion' }}" href="{{ url_for('configuracion') }}">
+            <i class="bi bi-sliders"></i> <span>Configuración Presupuestal</span>
+          </a>
+          {% endif %}
+          {% if usuario and usuario.rol in ['Administrador', 'Super Usuario'] %}
+          <a class="nav-link {{ 'active' if active == 'usuarios' }}" href="{{ url_for('usuarios') }}">
+            <i class="bi bi-person-gear"></i> <span>Gestión de Usuarios</span>
+          </a>
+          {% endif %}
+          {% if usuario and usuario.rol == 'Super Usuario' %}
+          <a class="nav-link {{ 'active' if active == 'suscripcion' }}" href="{{ url_for('suscripcion') }}">
+            <i class="bi bi-credit-card-2-front"></i> <span>Suscripción</span>
+          </a>
+          {% endif %}
+          {% if not usuario or usuario.rol == 'Administrador' or 'respaldo' in permisos_usuario %}
+          <a class="nav-link {{ 'active' if active == 'respaldo' }}" href="{{ url_for('respaldo') }}">
+            <i class="bi bi-database"></i> <span>Respaldo de Datos</span>
+          </a>
+          {% endif %}
+        </div>
+      </details>
+
+      <div class="app-credit" aria-label="Créditos del aplicativo">
+        <div class="app-credit-line">Elaborado y Diseñado por INGENIERIA DE LA CONSTRUCCION PROYECTOS Y ASESORIA SOCIEDAD ANONIMA CERRADA</div>
+        <div class="app-credit-contact">RUC: 20603860935<br>Cel: 918 358 910<br>Cel: 974 369 366<br>Correo: <a href="mailto:ingcpa.sac@gmail.com">ingcpa.sac@gmail.com</a></div>
+      </div>
     </nav>
     <div class="sidebar-foot">
       <a class="btn btn-export" href="{{ url_for('logout') }}" title="Cerrar sesión">
         <i class="bi bi-box-arrow-right"></i> Cerrar sesión
       </a>
       <div class="year-badge"><i class="bi bi-calendar3"></i> Período {{ p.anio if p else '' }}</div>
-      <div class="credit">
+      <div class="credit" title="Elaborado y Diseñado por INGENIERIA DE LA CONSTRUCCION PROYECTOS Y ASESORIA SOCIEDAD ANONIMA CERRADA · RUC 20603860935 · Versión {{ version_actual }}">
+        <button type="button" class="credit-badge" onclick="abrirModalAcercaDe();" aria-label="Acerca de Informe Mensual de Obra, versión {{ version_actual }}">INGCPA SAC · v{{ version_actual }}</button>
         <div class="credit-line">Elaborado y Diseñado por INGENIERIA DE LA CONSTRUCCION PROYECTOS Y ASESORIA SOCIEDAD ANONIMA CERRADA</div>
         <div class="credit-contact">RUC: 20603860935<br>Cel: 918 358 910<br>Cel: 974 369 366<br>Correo: ingcpa.sac@gmail.com</div>
         <div class="credit-version">Versi&oacute;n {{ version_actual }}</div>
@@ -497,7 +587,9 @@
     </div>
   </aside>
 
-  <main class="main">
+  <a class="skip-link" href="#contenido">Saltar al contenido principal</a>
+
+  <main class="main" id="contenido">
     <header class="topbar">
       <button class="toggle" id="toggleSidebar" aria-label="Alternar menú lateral" aria-expanded="false"><i class="bi bi-list" aria-hidden="true"></i></button>
       <div class="topbar-title">
@@ -507,11 +599,11 @@
       <div class="topbar-right">
         {% if susc %}
         <div class="lic-widget {{ 'lic-widget-bad' if not susc.vigente else ('lic-widget-warn' if susc.dias_restantes <= 15 else '') }}"
-             title="{{ 'Cuenta principal sin límite de tiempo' if susc.es_super else 'Licencia ' ~ susc.plan ~ (' adquirida, vigente hasta el ' ~ susc.fecha_fin.strftime('%d/%m/%Y') if susc.fecha_fin else '') }}">
+             title="{{ 'Cuenta de gestión sin límite de tiempo' if susc.es_super else 'Licencia ' ~ susc.plan ~ (' adquirida, vigente hasta el ' ~ susc.fecha_fin.strftime('%d/%m/%Y') if susc.fecha_fin else '') }}">
           <i class="bi bi-award"></i>
           <div class="lic-widget-info">
             <div class="lic-widget-line">
-              <b>{{ 'Cuenta Principal' if susc.es_super else susc.plan }}</b>
+              <b>{{ 'Cuenta de gestión' if susc.es_super else susc.plan }}</b>
               {% if not susc.es_super and susc.fecha_inicio and susc.fecha_fin %}
               <span class="lic-widget-range">{{ susc.fecha_inicio.strftime('%d/%m/%Y') }} → {{ susc.fecha_fin.strftime('%d/%m/%Y') }}</span>
               {% endif %}
@@ -531,33 +623,41 @@
         <div class="chip">
           <i class="bi bi-person-circle"></i>
           <div>
-            <div class="chip-name">{{ 'Cuenta Principal' if usuario and usuario.rol == 'Super Usuario' else (usuario.nombres if usuario else (p.residente if p else '')) }}</div>
-            <div class="chip-role">{{ 'Administrador' if usuario and usuario.rol == 'Super Usuario' else (usuario.rol if usuario else 'Residente de Obra') }}</div>
+            <div class="chip-name">{{ ('Cuenta de gestión' if (not usuario.nombres or usuario.nombres == 'Cuenta Principal') else usuario.nombres) if usuario and usuario.rol == 'Super Usuario' else (usuario.nombres if usuario else (p.residente if p else '')) }}</div>
+            <div class="chip-role">{{ 'Cuenta de gestión' if usuario and usuario.rol == 'Super Usuario' else (usuario.rol if usuario else 'Residente de Obra') }}</div>
           </div>
         </div>
+        <button type="button" class="mode-toggle" id="modeToggle" onclick="cambiarModo()"
+                aria-label="Cambiar a Centro de control" title="Cambiar diseño: Sereno / Centro de control">
+          <i class="bi bi-sun" id="modeIcon" aria-hidden="true"></i><span id="modeLabel">Sereno</span>
+        </button>
       </div>
     </header>
 
     {% if susc and (not susc.vigente or susc.dias_restantes <= 15) %}
-    <div class="susc-banner {{ 'susc-banner-error' if not susc.vigente else 'susc-banner-warn' }}">
-      <i class="bi {{ 'bi-x-octagon-fill' if not susc.vigente else 'bi-clock-history' }}"></i>
-      <span>
-        {% if not susc.vigente %}
-          La suscripción vencida el {{ susc.fecha_fin.strftime('%d/%m/%Y') if susc.fecha_fin else '—' }}.
-          El aplicativo quedó bloqueado.
-        {% else %}
-          La suscripción <b>{{ susc.plan }}</b> vence en
-          {{ susc.dias_restantes }} día{{ 's' if susc.dias_restantes != 1 }}
-          ({{ susc.fecha_fin.strftime('%d/%m/%Y') if susc.fecha_fin else '—' }}).
-        {% endif %}
-      </span>
-      {% if susc.es_super %}
-      <a class="btn btn-primary btn-sm" href="{{ url_for('suscripcion') }}">Renovar</a>
-      {% else %}
-      <button type="button" class="btn btn-gold btn-sm" onclick="abrirModal('{{ url_for('licencia_form') }}')">
-        <i class="bi bi-file-earmark-arrow-up"></i> Ampliar licencia
-      </button>
-      {% endif %}
+    <div class="susc-banner susc-banner-estado {{ 'susc-banner-error' if not susc.vigente else 'susc-banner-warn' }}">
+      <div class="susc-banner-cab">
+        <i class="bi {{ 'bi-x-octagon-fill' if not susc.vigente else 'bi-clock-history' }}"></i>
+        <div class="susc-banner-texto">
+          {% if not susc.vigente %}
+          <strong>Acceso suspendido desde el {{ susc.fecha_fin.strftime('%d/%m/%Y') if susc.fecha_fin else '—' }}</strong>
+          <span>La suscripción vencida el {{ susc.fecha_fin.strftime('%d/%m/%Y') if susc.fecha_fin else '—' }}. El aplicativo quedó bloqueado. Plan {{ susc.plan or '—' }} · 0 días de vigencia. Regularice para restaurar el acceso de todos los usuarios.</span>
+          {% else %}
+          <strong>Aviso de vencimiento próximo</strong>
+          <span>La suscripción <b>{{ susc.plan }}</b> vence en {{ susc.dias_restantes }} día{{ 's' if susc.dias_restantes != 1 }} ({{ susc.fecha_fin.strftime('%d/%m/%Y') if susc.fecha_fin else '—' }}). Renueve a tiempo para evitar el bloqueo del aplicativo.</span>
+          {% endif %}
+        </div>
+        <div class="susc-banner-acciones">
+          {% if susc.es_super %}
+          <a class="btn btn-primary btn-sm" href="{{ url_for('suscripcion') }}">Renovar</a>
+          <button type="button" class="btn btn-sm btn-outline-estado" onclick="abrirModal('{{ url_for('licencia_form') }}')">Ver licencia</button>
+          {% else %}
+          <button type="button" class="btn btn-gold btn-sm" onclick="abrirModal('{{ url_for('licencia_form') }}')">
+            <i class="bi bi-file-earmark-arrow-up"></i> Ampliar licencia
+          </button>
+          {% endif %}
+        </div>
+      </div>
     </div>
     {% endif %}
 
@@ -816,7 +916,7 @@
     }, true);
 
     document.addEventListener('keydown', function (e) {
-      // Overlays modales (modalPub / modalUpd / modalBug): trap de Tab y Escape.
+      // Overlays modales (modalPub / modalUpd / modalBug / modalInfo): trap de Tab y Escape.
       var overlay = document.querySelector('.modal-overlay.active');
       if (e.key === 'Tab') {
         var mod = document.getElementById('modal');
@@ -835,11 +935,19 @@
         if (overlay.id === 'modalPub') window.cerrarModalPublicar();
         else if (overlay.id === 'modalUpd') window.cerrarModalActualizacion();
         else if (overlay.id === 'modalBug') window.cerrarModalBug();
-      } else if (document.getElementById('confirmPopup').classList.contains('open')) {
-        resolverConfirmacion(false);
-      } else {
-        cerrarModal();
+        else if (overlay.id === 'modalInfo') window.cerrarModalAcercaDe();
+        return;
       }
+      if (document.getElementById('confirmPopup').classList.contains('open')) {
+        resolverConfirmacion(false);
+        return;
+      }
+      var clustersAbiertos = document.querySelectorAll('.nav-cluster[open]');
+      if (clustersAbiertos.length) {
+        clustersAbiertos.forEach(function (bloque) { bloque.open = false; });
+        return;
+      }
+      cerrarModal();
     });
 
     document.getElementById('toggleSidebar').addEventListener('click', function () {
@@ -911,7 +1019,79 @@
         if (!el.getAttribute('aria-label')) el.setAttribute('aria-label', 'Tabla con desplazamiento horizontal');
       });
       var active = document.querySelector('.nav-link.active');
-      if (active) active.setAttribute('aria-current', 'page');
+      if (active) {
+        active.setAttribute('aria-current', 'page');
+        var cluster = active.closest('.nav-cluster');
+        var titulo = document.querySelector('.topbar-title');
+        if (cluster && titulo && !titulo.querySelector('.page-context')) {
+          var contexto = document.createElement('span');
+          contexto.className = 'page-context';
+          contexto.textContent = cluster.getAttribute('data-seccion') || '';
+          titulo.insertBefore(contexto, titulo.firstChild);
+        }
+      }
+      function ajustarNavClusters() {
+        var movil = window.matchMedia('(max-width: 900px)').matches;
+        var actual = document.querySelector('.nav-link.active');
+        var abierto = actual ? actual.closest('.nav-cluster') : null;
+        document.querySelectorAll('.nav-cluster').forEach(function (bloque) {
+          // Escritorio: los bloques se despliegan al pasar el cursor o al
+          // enfocarlos (CSS). Móvil: solo se abre el bloque de la página actual.
+          bloque.open = movil && bloque === abierto;
+        });
+      }
+      // Acordeón: al abrir un bloque se cierran los demás. En escritorio el
+      // desplegable se abre solo con apuntar, se mantiene abierto mientras el
+      // puntero esté sobre el bloque y se cierra al salir o hacer clic fuera.
+      // Se usa el atributo `open` (no solo CSS :hover) porque los hijos de un
+      // <details> cerrado no reciben clics aunque CSS los muestre.
+      var esEscritorio = function () {
+        return window.matchMedia('(min-width: 901px)').matches;
+      };
+      document.querySelectorAll('.nav-cluster').forEach(function (bloque) {
+        bloque.addEventListener('toggle', function () {
+          if (!bloque.open) return;
+          document.querySelectorAll('.nav-cluster').forEach(function (otro) {
+            if (otro !== bloque) otro.open = false;
+          });
+        });
+        bloque.addEventListener('mouseenter', function () {
+          clearTimeout(bloque._cerrarTimer);
+          if (esEscritorio()) bloque.open = true;
+        });
+        bloque.addEventListener('mouseleave', function () {
+          clearTimeout(bloque._cerrarTimer);
+          if (!esEscritorio()) return;
+          bloque._cerrarTimer = setTimeout(function () {
+            if (!bloque.matches(':hover') && !bloque.contains(document.activeElement)) {
+              bloque.open = false;
+            }
+          }, 180);
+        });
+        bloque.addEventListener('focusin', function () {
+          if (esEscritorio()) bloque.open = true;
+        });
+        var titulo = bloque.querySelector('summary');
+        if (titulo) {
+          titulo.addEventListener('click', function (e) {
+            // En escritorio ya está abierto por el hover: evitar que el clic
+            // en el título lo cierre antes de elegir una opción.
+            if (esEscritorio()) {
+              e.preventDefault();
+              bloque.open = true;
+            }
+          });
+        }
+      });
+      document.addEventListener('click', function (e) {
+        if (e.target.closest('.nav-cluster')) return;
+        document.querySelectorAll('.nav-cluster[open]').forEach(function (bloque) {
+          clearTimeout(bloque._cerrarTimer);
+          bloque.open = false;
+        });
+      });
+      ajustarNavClusters();
+      window.addEventListener('resize', ajustarNavClusters);
       document.querySelectorAll('table th').forEach(function (th) {
         if (!th.getAttribute('scope')) th.setAttribute('scope', 'col');
       });
@@ -921,6 +1101,9 @@
     function limpiarErrorValidacion(form) {
       var err = form.querySelector('.valid-error');
       if (err) err.parentNode.removeChild(err);
+      form.querySelectorAll('[data-campo-err]').forEach(function (el) {
+        el.parentNode.removeChild(el);
+      });
       form.querySelectorAll('.campo-invalido').forEach(function (el) {
         el.classList.remove('campo-invalido');
         el.removeAttribute('aria-invalid');
@@ -971,7 +1154,15 @@
           invalidos.push(el);
           el.classList.add('campo-invalido');
           el.setAttribute('aria-invalid', 'true');
-          var errId = 'field-err-' + (el.name || Math.random().toString(36).slice(2));
+          var sufijo = (el.name || el.id || 'campo').replace(/[^A-Za-z0-9_-]/g, '_');
+          var errId = 'field-err-' + sufijo + '-' + invalidos.length;
+          var aviso = document.createElement('span');
+          aviso.id = errId;
+          aviso.className = 'sr-only';
+          aviso.setAttribute('data-campo-err', '1');
+          aviso.textContent = 'Complete o corrija este campo antes de guardar.';
+          var contenedor = el.closest('.field') || el.parentNode;
+          contenedor.appendChild(aviso);
           el.setAttribute('aria-describedby', errId);
           if (!primero) primero = el;
         }
@@ -997,7 +1188,17 @@
 
     document.addEventListener('input', function (e) {
       var el = e.target;
-      if (el && el.classList) el.classList.remove('campo-invalido');
+      if (!el || !el.classList) return;
+      el.classList.remove('campo-invalido');
+      if (el.hasAttribute('aria-invalid')) {
+        var desc = el.getAttribute('aria-describedby');
+        if (desc && desc.indexOf('field-err') === 0) {
+          var aviso = document.getElementById(desc);
+          if (aviso && aviso.parentNode) aviso.parentNode.removeChild(aviso);
+          el.removeAttribute('aria-describedby');
+        }
+        el.removeAttribute('aria-invalid');
+      }
     });
 
     // Cierre automático de sesión por inactividad (15 minutos)
@@ -1043,7 +1244,60 @@
       reiniciar();
     })();
   </script>
+  <script>
+  /* Agrupamiento reutilizable por expediente: paneles con data-grupo, sin tocar
+     las pestañas propias de ordenes/formatos/almacen/tareo (.tab / .tab-panel). */
+  (function () {
+    var PREFIJO = 'informe_agrup_';
+    function tabActive(grupo, id) {
+      return document.querySelector('.agrup-tab[data-grupo="' + grupo + '"][data-panel="' + id + '"]');
+    }
+    window.activarPanelAgrupado = function (grupo, id, boton) {
+      var paneles = [].slice.call(document.querySelectorAll('.agrup-panel[data-grupo="' + grupo + '"]'));
+      if (!paneles.length) return;
+      var indice = 0;
+      paneles.forEach(function (panel, i) { if (panel.id === id) indice = i; });
+      var real = paneles[indice].id;
+      paneles.forEach(function (panel) {
+        panel.hidden = panel.id !== real;
+        panel.classList.toggle('activo', panel.id === real);
+      });
+      document.querySelectorAll('.agrup-tab[data-grupo="' + grupo + '"]').forEach(function (b) {
+        var activo = b.getAttribute('data-panel') === real;
+        b.classList.toggle('activo', activo);
+        b.setAttribute('aria-selected', activo ? 'true' : 'false');
+        b.tabIndex = activo ? 0 : -1;
+      });
+      var tab = boton || tabActive(grupo, real);
+      var progreso = document.getElementById('progreso-' + grupo);
+      if (progreso && tab) {
+        progreso.textContent = 'Bloque ' + (indice + 1) + ' de ' + paneles.length + ' · ' +
+          (tab.getAttribute('data-etiqueta') || tab.innerText.trim());
+      }
+      window.dispatchEvent(new Event('resize'));
+    };
+    function iniciarPanelesAgrupados() {
+      var vistos = {};
+      document.querySelectorAll('.agrup-panel[data-grupo]').forEach(function (panel) {
+        var grupo = panel.getAttribute('data-grupo');
+        if (vistos[grupo]) return;
+        vistos[grupo] = true;
+        var inicial = panel.id;
+        if (location.hash.indexOf('#panel-') === 0 && tabActive(grupo, location.hash.slice(1))) {
+          inicial = location.hash.slice(1);
+        }
+        window.activarPanelAgrupado(grupo, inicial);
+        try { localStorage.removeItem(PREFIJO + grupo); } catch (e) {}
+      });
+    }
+    document.addEventListener('DOMContentLoaded', iniciarPanelesAgrupados);
+    window.addEventListener('pageshow', function (e) {
+      if (e.persisted) iniciarPanelesAgrupados();
+    });
+  })();
+  </script>
   <script src="{{ url_for('static', filename='js/tabs.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/main.js') }}?v={{ version_actual }}.55"></script>
   {% block scripts %}{% endblock %}
 
   <!-- Modal: Publicar nueva versión (inputs + confirmacion SI/NO) -->
@@ -1151,11 +1405,15 @@
         <button type="button" class="modal-close" aria-label="Cerrar" onclick="cerrarModalBug();">&times;</button>
       </div>
       <div class="modal-body">
-        <p class="modal-help">Describa el problema encontrado. El informe se enviar&aacute; al correo de soporte de la entidad (ingcpa.sac@gmail.com), junto con hasta 5 capturas de pantalla si lo desea.</p>
+        <p class="modal-help">Describa el problema encontrado. El informe se enviar&aacute; al correo de soporte de la entidad (ingcpa.sac@gmail.com), junto con hasta 5 capturas de pantalla si lo desea. Indique su correo para poder responderle.</p>
         <form id="formBug" enctype="multipart/form-data" novalidate>
           <div class="form-group">
             <label for="bugNombre">Nombre completo</label>
             <input type="text" id="bugNombre" name="nombre" maxlength="150" autocomplete="off">
+          </div>
+          <div class="form-group">
+            <label for="bugCorreo">Correo electr&oacute;nico <span class="req">*</span></label>
+            <input type="email" id="bugCorreo" name="correo" maxlength="150" required autocomplete="email" inputmode="email" placeholder="nombre@entidad.com">
           </div>
           <div class="form-group">
             <label for="bugUsuario">Usuario</label>
@@ -1180,7 +1438,7 @@
           <div class="form-group">
             <label>Im&aacute;genes (m&aacute;ximo 5)
               <small>&mdash; <span id="bugImgCont">0</span>/5 seleccionadas</small></label>
-            <input type="file" id="bugImagenes" name="imagenes" accept="image/*" multiple>
+            <input type="file" id="bugImagenes" name="imagenes" accept="image/*" multiple aria-label="Imágenes del reporte (máximo 5)">
             <div class="bug-previews" id="bugPreviews"></div>
           </div>
           <div class="bug-err" id="bugErr"></div>
@@ -1206,13 +1464,11 @@
       if (entidadEl && !entidadEl.value) entidadEl.value = '{{ p.entidad if p else "" }}';
       if (metaEl && !metaEl.value) metaEl.value = '{{ p.meta if p and p.meta else "" }}';
       document.getElementById('bugErr').classList.remove('show');
-      m.classList.add('active');
-      var c = document.querySelector('#modalBug .modal-close');
-      if (c) c.focus();
+      window.abrirDialogo(m, '#bugNombre');
     };
     window.cerrarModalBug = function () {
       var m = document.getElementById('modalBug');
-      if (m) m.classList.remove('active');
+      if (m) window.cerrarDialogo(m);
     };
     var bugImagenesAcum = [];
     function redibujarBugPreviews() {
@@ -1262,9 +1518,10 @@
         redibujarBugPreviews();
         if (bugImagenesAcum.length >= 5) input.value = '';
       });
-      document.getElementById('bugDetalle').addEventListener('input', function () {
-        var e = document.getElementById('bugErr');
-        e.classList.remove('show');
+      ['bugDetalle', 'bugCorreo'].forEach(function (id) {
+        document.getElementById(id).addEventListener('input', function () {
+          document.getElementById('bugErr').classList.remove('show');
+        });
       });
     });
     function quitarBugImagen(indice) {
@@ -1273,18 +1530,22 @@
       redibujarBugPreviews();
     }
     window.enviarBug = function () {
+      var correo = document.getElementById('bugCorreo').value.trim();
       var asunto = document.getElementById('bugAsunto').value.trim();
       var detalle = document.getElementById('bugDetalle').value.trim();
       var err = document.getElementById('bugErr');
       function fallo(msg) { err.textContent = msg; err.classList.add('show'); return; }
+      if (!correo) return fallo('El correo electrónico es obligatorio.');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) return fallo('Ingrese un correo electrónico válido.');
       if (!asunto) return fallo('El asunto es obligatorio.');
       if (!detalle) return fallo('El detalle del error es obligatorio.');
-      if (document.getElementById('bugImagenes').files.length > 5) return fallo('Solo se permiten hasta 5 im&aacute;genes.');
+      if (document.getElementById('bugImagenes').files.length > 5) return fallo('Solo se permiten hasta 5 imágenes.');
       var btn = document.getElementById('bugEnviar');
       btn.classList.add('bug-sending');
       var fd = new FormData();
       fd.append('_csrf', csrfValor);
       fd.append('nombre', document.getElementById('bugNombre').value);
+      fd.append('correo', correo);
       fd.append('usuario', document.getElementById('bugUsuario').value);
       fd.append('entidad', document.getElementById('bugEntidad').value);
       fd.append('meta', document.getElementById('bugMeta').value);
@@ -1311,35 +1572,167 @@
     };
   </script>
 
+  <!-- Modal: Acerca de / Privacidad / Condiciones / Licencias -->
+  <div id="modalInfo" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modalInfoTitle" onclick="if (event.target === this) cerrarModalAcercaDe();">
+    <div class="modal-pub modal-pub-info" role="document">
+      <div class="modal-head">
+        <h3 id="modalInfoTitle"><i class="bi bi-info-circle"></i> Acerca de Informe Mensual de Obra</h3>
+        <button type="button" class="modal-close" aria-label="Cerrar" onclick="cerrarModalAcercaDe();">&times;</button>
+      </div>
+      <div class="modal-body info-body">
+        <div class="info-hero">
+          <img src="{{ url_for('static', filename='img/Logo.png', v=4) }}" alt="Logo de Informe Mensual de Obra">
+          <div>
+            <h4>Informe Mensual de Obra</h4>
+            <span class="info-ver">Versi&oacute;n {{ version_actual }}</span>
+          </div>
+        </div>
+        <div class="info-tabs" role="tablist" aria-label="Información del aplicativo">
+          <button type="button" class="info-tab active" role="tab" aria-selected="true" aria-controls="infoPanelAcerca" data-info="acerca">Acerca de</button>
+          <button type="button" class="info-tab" role="tab" aria-selected="false" aria-controls="infoPanelPrivacidad" data-info="privacidad">Aviso de privacidad</button>
+          <button type="button" class="info-tab" role="tab" aria-selected="false" aria-controls="infoPanelCondiciones" data-info="condiciones">Condiciones de uso</button>
+          <button type="button" class="info-tab" role="tab" aria-selected="false" aria-controls="infoPanelLicencias" data-info="licencias">Licencia de terceros</button>
+        </div>
+
+        <div class="info-panel active" id="infoPanelAcerca" role="tabpanel" data-panel="acerca">
+          <p><strong>Informe Mensual de Obra</strong> es una aplicaci&oacute;n local para la gesti&oacute;n t&eacute;cnica y financiera de obras p&uacute;blicas por administraci&oacute;n directa. Centraliza presupuesto, &oacute;rdenes, manifiesto de gastos, formatos financieros, almac&eacute;n, caja chica, tareo y planilla, cierre, liquidaci&oacute;n, informe final y anexos.</p>
+          <p><strong>Versi&oacute;n instalada:</strong> {{ version_actual }}</p>
+          <p class="info-credit"><strong>Elaborado y Dise&ntilde;ado por</strong><br>INGENIERIA DE LA CONSTRUCCION PROYECTOS Y ASESORIA SOCIEDAD ANONIMA CERRADA<br>RUC: 20603860935<br>Cel: 918 358 910 &middot; Cel: 974 369 366<br>Correo: <a href="mailto:ingcpa.sac@gmail.com">ingcpa.sac@gmail.com</a></p>
+          <p class="info-note">Normativa de referencia: clasificadores SIAF 2.6.2.3, r&eacute;gimen de construcci&oacute;n civil (CAPECO / R.M. N&deg; 197-2025-TR), D.L. 728 y Directiva N&deg; 017-2023-CG/GMPL (Anexos 07 al 19).</p>
+        </div>
+
+        <div class="info-panel" id="infoPanelPrivacidad" role="tabpanel" data-panel="privacidad">
+          <p>Los datos se almacenan en el equipo donde se ejecuta la aplicaci&oacute;n y el acceso est&aacute; protegido por usuario, roles y permisos por secci&oacute;n.</p>
+          <p>Las contrase&ntilde;as se almacenan protegidas mediante hash y el acceso queda restringido seg&uacute;n el rol de cada usuario. Solo se utiliza una cookie de sesi&oacute;n local; no se emplean cookies publicitarias ni servicios de anal&iacute;tica externos.</p>
+          <p>La aplicaci&oacute;n no remite informaci&oacute;n de la obra a servidores propios. La comprobaci&oacute;n de versiones consulta &uacute;nicamente las publicaciones p&uacute;blicas de GitHub Releases; no env&iacute;a montos, metas, proveedores ni datos personales.</p>
+          <p>Si usa <strong>Reportar error</strong>, usted decide voluntariamente enviar al correo de soporte (ingcpa.sac@gmail.com) su nombre, correo electr&oacute;nico, usuario, entidad, meta, asunto, detalle y hasta cinco im&aacute;genes. Esa informaci&oacute;n se transmite por correo SMTP solo cuando pulsa <strong>Enviar informe</strong>.</p>
+          <p class="info-note">El responsable de la informaci&oacute;n es la entidad ejecutora y el administrador del aplicativo. Se recomienda usar el m&oacute;dulo <strong>Respaldo de Datos</strong> y conservar las copias en un lugar seguro.</p>
+        </div>
+
+        <div class="info-panel" id="infoPanelCondiciones" role="tabpanel" data-panel="condiciones">
+          <ul>
+            <li>El aplicativo est&aacute; destinado al uso interno de la entidad ejecutora y del personal autorizado. Cada usuario es responsable de la veracidad de los datos que registra y de mantener su contrase&ntilde;a en reserva.</li>
+            <li>La contrase&ntilde;a inicial de la cuenta de gesti&oacute;n debe cambiarse desde <strong>Gesti&oacute;n de Usuarios</strong> una vez ingresado; no se exige el cambio en el primer ingreso, pero se recomienda hacerlo de inmediato.</li>
+            <li>No est&aacute; permitido compartir credenciales, alterar licencias, modificar la base de datos de forma directa ni eludir los controles de permisos.</li>
+            <li>Los c&aacute;lculos, formatos y anexos son apoyo t&eacute;cnico; la validaci&oacute;n final ante SIAF, Contralor&iacute;a y el &aacute;rea financiera es responsabilidad del usuario.</li>
+            <li>Las actualizaciones se descargan desde GitHub Releases. No cierre el servidor ni interrumpa el equipo durante la instalaci&oacute;n; el aplicativo se reinicia autom&aacute;ticamente.</li>
+            <li>Ante un error, use el bot&oacute;n <strong>Error</strong> y evite adjuntar informaci&oacute;n confidencial en las capturas.</li>
+          </ul>
+        </div>
+
+        <div class="info-panel" id="infoPanelLicencias" role="tabpanel" data-panel="licencias">
+          <p>Este aplicativo incluye componentes de terceros distribuidos bajo sus propias licencias. Se listan a modo informativo; los textos completos acompa&ntilde;an a los paquetes instalados:</p>
+          <ul>
+            <li><strong>Python, Flask, Werkzeug, Jinja2, Flask-SQLAlchemy:</strong> licencias PSF / BSD-3-Clause.</li>
+            <li><strong>SQLAlchemy, Waitress, openpyxl, argon2-cffi:</strong> licencia MIT.</li>
+            <li><strong>Pillow:</strong> licencia HPND (equivalente a MIT).</li>
+            <li><strong>certifi:</strong> Mozilla Public License 2.0.</li>
+            <li><strong>Bootstrap Icons y Chart.js:</strong> licencia MIT.</li>
+            <li><strong>Inter, Fira Sans y Fira Code:</strong> SIL Open Font License 1.1.</li>
+            <li><strong>SQLite:</strong> dominio p&uacute;blico.</li>
+          </ul>
+          <p class="info-note">Argon2id se emplea con par&aacute;metros equivalentes a Django (m=102400 KiB, t=2, p=8) y un pepper privado cifrado con DPAPI de Windows.</p>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-ghost" onclick="cerrarModalAcercaDe();">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    window.abrirModalAcercaDe = function () {
+      var m = document.getElementById('modalInfo');
+      if (!m) return;
+      window.abrirDialogo(m, '#modalInfo .info-tab');
+    };
+    window.cerrarModalAcercaDe = function () {
+      var m = document.getElementById('modalInfo');
+      if (m) window.cerrarDialogo(m);
+    };
+    document.addEventListener('DOMContentLoaded', function () {
+      var m = document.getElementById('modalInfo');
+      if (!m) return;
+      m.querySelectorAll('.info-tab').forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          m.querySelectorAll('.info-tab').forEach(function (t) {
+            var activo = t === tab;
+            t.classList.toggle('active', activo);
+            t.setAttribute('aria-selected', activo ? 'true' : 'false');
+          });
+          m.querySelectorAll('.info-panel').forEach(function (panel) {
+            panel.classList.toggle('active', panel.dataset.panel === tab.dataset.info);
+          });
+        });
+      });
+    });
+  </script>
+
   <style>
-    .modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,.52); display:none; align-items:center; justify-content:center; z-index:9000; }
+    /* Modales del sistema: aislados para no sobreescribir los demas dialogos */
+    .modal-overlay { position:fixed; inset:0; padding:20px; background:rgba(15,23,42,.6); backdrop-filter:blur(3px); display:none; align-items:center; justify-content:center; z-index:9000; }
     .modal-overlay.active { display:flex !important; }
-    .modal-pub { background:#fff; border-radius:10px; width:92%; max-width:460px; box-shadow:0 18px 40px rgba(0,0,0,.22); color:#333; animation: modalIn .18s ease; }
-    .modal-head { display:flex; align-items:center; justify-content:space-between; padding:16px 20px 12px; border-bottom:1px solid #eee; }
-    .modal-head h3 { margin:0; font-size:18px; font-weight:600; color:#1f2937; }
-    .modal-close { background:none; border:0; font-size:24px; color:#888; cursor:pointer; line-height:1; padding:0 4px; }
-    .modal-body { padding:18px 20px; }
-    .modal-body .form-group { margin-bottom:14px; }
-    .modal-body .form-group label { display:block; font-size:13px; font-weight:600; color:#4b5563; margin-bottom:5px; }
-    .modal-body .form-group small { color:#9ca3af; font-weight:400; }
-    .modal-body .form-group input { width:100%; padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:14px; }
-    .modal-help { font-size:12px; color:#6b7280; margin:10px 0 0; line-height:1.4; }
-    .modal-foot { display:flex; justify-content:flex-end; gap:10px; padding:12px 20px; border-top:1px solid #eee; background:#fafafa; border-radius:0 0 10px 10px; }
-    .btn-ghost { background:#f3f4f6; color:#374151; }
-    .modal-pub-bug { max-width:520px; max-height:90vh; overflow-y:auto; }
-    .modal-body .form-group textarea { width:100%; padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:14px; font-family:inherit; resize:vertical; }
-    .modal-body .form-group .req { color:#dc2626; }
-    .modal-body .form-group input[type="file"] { padding:6px; }
+    .modal-overlay .modal-pub { background:var(--modo-card,#fff); border:1px solid var(--modo-linea,var(--borde)); border-radius:var(--popup-radius,18px); width:92%; max-width:460px; max-height:calc(100vh - 40px); overflow:auto; box-shadow:var(--sombra); color:var(--texto); animation:modalIn .18s ease; }
+    .modal-overlay .modal-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 20px 12px; border-bottom:1px solid var(--modo-linea,var(--borde)); }
+    .modal-overlay .modal-head h3 { margin:0; font-size:16px; font-weight:700; color:var(--texto); }
+    .modal-overlay .modal-close { position:static; background:none; border:0; font-size:22px; color:var(--texto2); cursor:pointer; line-height:1; padding:0 4px; }
+    .modal-overlay .modal-close:hover { color:var(--rojo); }
+    .modal-overlay .modal-body { padding:18px 20px; overflow:auto; }
+    .modal-overlay .modal-body .form-group { margin-bottom:14px; }
+    .modal-overlay .modal-body .form-group label { display:block; font-size:13px; font-weight:600; color:var(--texto); margin-bottom:5px; }
+    .modal-overlay .modal-body .form-group small { color:var(--texto2); font-weight:400; }
+    .modal-overlay .modal-body .form-group input,
+    .modal-overlay .modal-body .form-group select,
+    .modal-overlay .modal-body .form-group textarea { width:100%; padding:8px 10px; border:1px solid var(--borde); border-radius:var(--select-radius,12px); background-color:var(--modo-card,#fff); color:var(--texto); font-size:14px; font-family:inherit; }
+    .modal-overlay .modal-body .form-group input[type="file"] { padding:6px; }
+    .modal-overlay .modal-body .form-group .req { color:var(--rojo); }
+    .modal-overlay .modal-help { font-size:12px; color:var(--texto2); margin:10px 0 0; line-height:1.4; }
+    .modal-overlay .modal-foot { display:flex; justify-content:flex-end; gap:10px; padding:12px 20px; border-top:1px solid var(--modo-linea,var(--borde)); background:var(--modo-tint,var(--bg)); border-radius:0 0 var(--popup-radius,18px) var(--popup-radius,18px); }
+    .modal-overlay .btn-ghost { background:var(--modo-tint,var(--bg)); color:var(--texto); }
+    .modal-overlay .modal-pub-bug { max-width:520px; max-height:90vh; overflow-y:auto; }
     .bug-previews { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
-    .bug-previews .bug-pv { position:relative; width:72px; height:72px; border:1px solid #e2e8f0; border-radius:6px; overflow:hidden; }
+    .bug-previews .bug-pv { position:relative; width:72px; height:72px; border:1px solid var(--borde); border-radius:var(--radio-sm,6px); overflow:hidden; }
     .bug-previews .bug-pv img { width:100%; height:100%; object-fit:cover; display:block; }
-    .bug-previews .bug-pv .bug-pv-x { position:absolute; top:1px; right:1px; width:18px; height:18px; line-height:18px; text-align:center; background:rgba(0,0,0,.55); color:#fff; border-radius:50%; font-size:12px; cursor:pointer; border:0; }
-    .bug-err { display:none; margin-top:8px; padding:8px 10px; border-radius:6px; background:#fef2f2; border:1px solid #fecaca; color:#b91c1c; font-size:13px; }
+    .bug-previews .bug-pv .bug-pv-x { position:absolute; top:1px; right:1px; width:18px; height:18px; line-height:18px; text-align:center; background:rgba(15,23,42,.65); color:#fff; border-radius:50%; font-size:12px; cursor:pointer; border:0; }
+    .bug-err { display:none; margin-top:8px; padding:8px 10px; border-radius:var(--radio-sm,6px); background:rgba(var(--azul-rgb),.06); border:1px solid var(--borde); color:var(--rojo); font-size:13px; }
     .bug-err.show { display:block; }
     .bug-sending { opacity:.6; pointer-events:none; }
     .credit-update { display:flex; align-items:center; justify-content:center; gap:6px; margin-top:10px; white-space:nowrap; }
     .btn-upd-bug { background:transparent; border:1px solid rgba(255,255,255,.35); color:#fff; }
     .btn-upd-bug:hover { background:rgba(255,255,255,.12); }
+    .modal-overlay .modal-pub-info {
+      width:min(92%, 520px); max-width:520px; max-height:min(76vh, 620px);
+      display:flex; flex-direction:column; overflow:hidden;
+    }
+    .modal-overlay .modal-pub-info .modal-head { flex:0 0 auto; padding:12px 16px 10px; }
+    .modal-overlay .modal-pub-info .modal-head h3 { font-size:14px; }
+    .modal-overlay .modal-pub-info .modal-body { min-height:0; padding:12px 16px; }
+    .modal-overlay .modal-pub-info .modal-foot { flex:0 0 auto; padding:9px 16px; }
+    .info-hero { display:flex; align-items:center; gap:10px; padding-bottom:10px; border-bottom:1px solid var(--modo-linea,var(--borde)); }
+    .info-hero img { width:40px; height:40px; border-radius:9px; background:var(--logo-fondo,#fff); border:1px solid var(--borde); padding:4px; object-fit:contain; }
+    .info-hero h4 { margin:0; font-size:14px; color:var(--texto); }
+    .info-ver { display:inline-block; margin-top:3px; padding:2px 6px; border-radius:5px; background:var(--modo-tint); color:var(--azul); font-size:10px; font-weight:700; }
+    .info-tabs { display:flex; flex-wrap:wrap; gap:4px; margin:10px 0 8px; }
+    .info-tab { padding:5px 8px; border:1px solid var(--borde); border-radius:7px; background:var(--modo-card,#fff); color:var(--texto2); font:inherit; font-size:11px; font-weight:600; cursor:pointer; }
+    .info-tab:hover { background:var(--modo-tint); color:var(--texto); }
+    .info-tab.active { background:var(--tema-tinte,var(--modo-tint)); border-color:var(--tema-borde,var(--borde)); color:var(--azul-osc); font-weight:700; }
+    .info-tab:focus-visible { outline:2px solid var(--azul); outline-offset:2px; }
+    .info-panel { display:none; font-size:12px; line-height:1.45; color:var(--texto2); }
+    .info-panel.active { display:block; }
+    .info-panel p, .info-panel li { text-align:justify; text-justify:inter-word; white-space:normal; }
+    .info-panel p { margin:0 0 7px; }
+    .info-panel ul { margin:0 0 7px; padding-left:16px; }
+    .info-panel li { margin-bottom:4px; }
+    .info-panel code { padding:1px 4px; border-radius:4px; background:var(--modo-tint); font-size:11px; }
+    .info-panel a { color:var(--azul); font-weight:600; }
+    .info-credit { padding:7px 9px; border-radius:7px; background:var(--modo-tint); }
+    .info-note { font-size:11px; opacity:.9; }
+    @media (max-width:560px) {
+      .modal-overlay .modal-pub-info { width:94%; max-height:86vh; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .modal-overlay .modal-pub { animation: none; }
+    }
   </style>
 </body>
 </html>

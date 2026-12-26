@@ -5,222 +5,295 @@
 {% block subheading %}Control de vigencia: planes mensual, trimestral y anual{% endblock %}
 
 {% block content %}
-<div class="hero-card">
-  <div>
-    <div class="hero-label">Licencia y Vigencia</div>
-    <div class="hero-title">Suscripción {{ s.plan if s else '—' }}</div>
-    <div class="hero-meta">
-      <span class="tag"><i class="bi bi-calendar-check"></i> Inicio: {{ s.fecha_inicio.strftime('%d/%m/%Y') if s and s.fecha_inicio else '—' }}</span>
-      <span class="tag"><i class="bi bi-calendar-x"></i> Vence: {{ s.fecha_fin.strftime('%d/%m/%Y') if s and s.fecha_fin else '—' }}</span>
-      {% if s and s.fecha_fin %}
-      <span class="tag"><i class="bi bi-hourglass-split"></i> {{ s.dias_restantes }} día(s) restantes</span>
+<div class="agrup-step">
+  <b><i class="bi bi-credit-card-2-front"></i> Configuración por expediente</b>
+  <span id="progreso-suscripcion">Bloque 1 de 3 · Vigencia global</span>
+</div>
+<div class="agrup-tabs" role="tablist" aria-label="Secciones de suscripción">
+  <button type="button" class="agrup-tab activo" id="tab-sus-vigencia" role="tab" aria-controls="panel-sus-vigencia" aria-selected="true" data-grupo="suscripcion" data-panel="panel-sus-vigencia" data-etiqueta="Vigencia global" onclick="activarPanelAgrupado('suscripcion','panel-sus-vigencia',this)">
+    <span class="agrup-num">01</span><span class="agrup-txt"><b>Vigencia global</b><small>Plan y estado</small></span>
+  </button>
+  <button type="button" class="agrup-tab" id="tab-sus-licencias" role="tab" aria-controls="panel-sus-licencias" aria-selected="false" data-grupo="suscripcion" data-panel="panel-sus-licencias" data-etiqueta="Licencias por usuario" onclick="activarPanelAgrupado('suscripcion','panel-sus-licencias',this)">
+    <span class="agrup-num">02</span><span class="agrup-txt"><b>Licencias por usuario</b><small>Generar, aplicar y quitar</small></span>
+  </button>
+  <button type="button" class="agrup-tab" id="tab-sus-historial" role="tab" aria-controls="panel-sus-historial" aria-selected="false" data-grupo="suscripcion" data-panel="panel-sus-historial" data-etiqueta="Historial y usuarios" onclick="activarPanelAgrupado('suscripcion','panel-sus-historial',this)">
+    <span class="agrup-num">03</span><span class="agrup-txt"><b>Historial y usuarios</b><small>Movimientos y portabilidad</small></span>
+  </button>
+</div>
+
+<div id="panel-sus-vigencia" class="agrup-panel" data-grupo="suscripcion" role="tabpanel" aria-labelledby="tab-sus-vigencia">
+  <div class="hero-card">
+    <div>
+      <div class="hero-label">Licencia y Vigencia</div>
+      <div class="hero-title">Suscripción {{ s.plan if s else '—' }}</div>
+      <div class="hero-meta">
+        <span class="tag"><i class="bi bi-calendar-check"></i> Inicio: {{ s.fecha_inicio.strftime('%d/%m/%Y') if s and s.fecha_inicio else '—' }}</span>
+        <span class="tag"><i class="bi bi-calendar-x"></i> Vence: {{ s.fecha_fin.strftime('%d/%m/%Y') if s and s.fecha_fin else '—' }}</span>
+        {% if s and s.fecha_fin %}
+        <span class="tag"><i class="bi bi-hourglass-split"></i> {{ s.dias_restantes }} día{{ 's' if s.dias_restantes != 1 }} restante{{ 's' if s.dias_restantes != 1 }}</span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2><i class="bi bi-credit-card-2-front"></i> Estado actual</h2></div>
+    {% if not s %}
+    <p class="empty">Aún no hay una suscripción registrada.</p>
+    {% else %}
+    <div class="estado-row">
+      <span class="estado-pill {{ 'estado-ok' if s.vigente else ('estado-paused' if not s.activa else 'estado-bad') }}">
+        <i class="bi {{ 'bi-check-circle-fill' if s.vigente else ('bi-pause-circle-fill' if not s.activa else 'bi-x-circle-fill') }}"></i>
+        {% if not s.activa %}PAUSADA{% elif not s.vigente %}VENCIDA{% elif s.dias_restantes <= 15 %}POR VENCER{% else %}VIGENTE{% endif %}
+      </span>
+      {% if not s.activa %}
+      <span class="field-hint">El aplicativo está bloqueado para todos excepto el Administrador.</span>
+      {% elif not s.vigente %}
+      <span class="field-hint">La suscripción venció el {{ s.fecha_fin.strftime('%d/%m/%Y') }}. Renueve para desbloquear el aplicativo.</span>
+      {% else %}
+      <span class="field-hint">El aplicativo funciona con normalidad hasta el {{ s.fecha_fin.strftime('%d/%m/%Y') }}.</span>
       {% endif %}
     </div>
-  </div>
-  <div class="hero-actions">
-    <form method="post" action="{{ url_for('suscripcion_exportar_usuarios') }}" class="inline">
-      <button type="submit" class="btn btn-white"><i class="bi bi-download"></i> Exportar usuarios</button>
-    </form>
-    <button type="button" class="btn btn-gold" onclick="abrirImportarUsuarios();">
-      <i class="bi bi-upload"></i> Importar usuarios
-    </button>
-  </div>
-</div>
-
-<div class="card">
-  <div class="card-head"><h2><i class="bi bi-credit-card-2-front"></i> Estado actual</h2></div>
-  {% if not s %}
-  <p class="empty">Aún no hay una suscripción registrada.</p>
-  {% else %}
-  <div class="estado-row">
-    <span class="estado-pill {{ 'estado-ok' if s.vigente else ('estado-paused' if not s.activa else 'estado-bad') }}">
-      <i class="bi {{ 'bi-check-circle-fill' if s.vigente else ('bi-pause-circle-fill' if not s.activa else 'bi-x-circle-fill') }}"></i>
-      {% if not s.activa %}PAUSADA{% elif not s.vigente %}VENCIDA{% elif s.dias_restantes <= 15 %}POR VENCER{% else %}VIGENTE{% endif %}
-    </span>
-    {% if not s.activa %}
-    <span class="field-hint">El aplicativo está bloqueado para todos excepto el Administrador.</span>
-    {% elif not s.vigente %}
-    <span class="field-hint">La suscripción venció el {{ s.fecha_fin.strftime('%d/%m/%Y') }}. Renueve para desbloquear el aplicativo.</span>
-    {% else %}
-    <span class="field-hint">El aplicativo funciona con normalidad hasta el {{ s.fecha_fin.strftime('%d/%m/%Y') }}.</span>
     {% endif %}
   </div>
-  {% endif %}
-</div>
 
-<div class="card">
-  <div class="card-head"><h2><i class="bi bi-calendar-plus"></i> Renovar o activar suscripción</h2></div>
-  <form method="post" action="{{ url_for('suscripcion_renovar') }}" class="form-panel">
-    <div class="form-grid">
-      <div class="field">
-        <label for="f-sr-plan">Plan</label>
-        <select name="plan" id="f-sr-plan">
-          {% for nombre, meses in PLANES.items() %}
-          <option value="{{ nombre }}" {{ 'selected' if s and s.plan == nombre }}>{{ nombre }} ({{ meses }} mes{{ 'es' if meses != 1 }})</option>
-          {% endfor %}
-        </select>
-        <div class="field-hint">
-          Si la suscripción sigue vigente, la renovación se suma a la fecha de vencimiento actual.
+  <div class="card">
+    <div class="card-head"><h2><i class="bi bi-calendar-plus"></i> Renovar o activar suscripción</h2></div>
+    <form method="post" action="{{ url_for('suscripcion_renovar') }}" class="form-panel">
+      <div class="form-grid">
+        <div class="field">
+          <label for="f-sr-plan">Plan</label>
+          <select name="plan" id="f-sr-plan">
+            {% for nombre, meses in PLANES.items() %}
+            <option value="{{ nombre }}" {{ 'selected' if s and s.plan == nombre }}>{{ nombre }} ({{ meses }} mes{{ 'es' if meses != 1 }})</option>
+            {% endfor %}
+          </select>
+          <div class="field-hint">
+            Si la suscripción sigue vigente, la renovación se suma a la fecha de vencimiento actual.
+          </div>
+        </div>
+        <div class="field full">
+          <label for="f-sr-nota">Nota (opcional)</label>
+          <textarea name="nota" id="f-sr-nota" rows="2" data-no-validar placeholder="Ej.: renovación por transferencia, ticket, etc."></textarea>
         </div>
       </div>
-      <div class="field full">
-        <label for="f-sr-nota">Nota (opcional)</label>
-        <textarea name="nota" id="f-sr-nota" rows="2" data-no-validar placeholder="Ej.: renovación por transferencia, ticket, etc."></textarea>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-gold btn-lg"><i class="bi bi-check2-circle"></i> Renovar suscripción</button>
       </div>
-    </div>
-    <div class="form-actions">
-      <button type="submit" class="btn btn-gold btn-lg"><i class="bi bi-check2-circle"></i> Renovar suscripción</button>
-    </div>
-  </form>
-</div>
+    </form>
+  </div>
 
-<div class="card">
-  <div class="card-head"><h2><i class="bi bi-key"></i> Generar código de licencia</h2></div>
-  <form method="post" action="{{ url_for('licencia_generar') }}" class="form-panel">
-    <div class="form-grid">
-      <div class="field">
-        <label for="f-sl-plan">Plan contratado</label>
-        <select name="plan" id="f-sl-plan">
-          {% for nombre, meses in PLANES.items() %}
-          <option value="{{ nombre }}">{{ nombre }} ({{ meses }} mes{{ 'es' if meses != 1 }})</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="field">
-        <label for="f-sl-usuario_id">Usuario (Administrador) para la licencia</label>
-        <select name="usuario_id" id="f-sl-usuario_id" required>
-          {% for adm in admins %}
-          <option value="{{ adm.id }}">{{ adm.usuario }}{% if adm.nombres %} — {{ adm.nombres }}{% endif %}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="field full">
-        <div class="field-hint">
-          El código queda vinculado a ese usuario y tiene <b>un solo uso
-          estricto</b>: solo se activa UNA vez en total; reintroducirlo
-          (mismo equipo, mismo usuario u otro) ya no valdrá. Se genera un
-          código <b>XXXXX-XXXXX-XXXXX-XXXXX-XXXXX</b> que usted copia y
-          entrega al cliente; él lo ingresa desde la página de suscripción
-          vencida.
-        </div>
-      </div>
-    </div>
-    <div class="form-actions">
-      <button type="submit" class="btn btn-gold btn-lg"><i class="bi bi-key"></i> Generar código de licencia</button>
-    </div>
-  </form>
-</div>
+  <div class="card">
+    <div class="card-head"><h2><i class="bi bi-sliders"></i> Estado del aplicativo</h2></div>
+    {% if s and s.activa %}
+    <form method="post" action="{{ url_for('suscripcion_pausar') }}" class="inline"
+          data-confirm="¿Pausar la suscripción? Todo el aplicativo quedará bloqueado (excepto el Administrador)."
+          data-confirm-title="Pausar suscripción" data-confirm-btn="Pausar" data-confirm-color="btn-red">
+      <button type="submit" class="btn btn-red"><i class="bi bi-pause-circle"></i> Pausar suscripción</button>
+    </form>
+    {% elif s %}
+    <form method="post" action="{{ url_for('suscripcion_pausar') }}" class="inline">
+      <button type="submit" class="btn btn-primary"><i class="bi bi-play-circle"></i> Reactivar suscripción</button>
+    </form>
+    {% endif %}
+  </div>
 
-<div class="card">
-  <div class="card-head"><h2><i class="bi bi-key-fill"></i> Renovar con código de licencia</h2></div>
-  <form method="post" action="{{ url_for('licencia_subir') }}" class="form-panel">
-    <div class="form-grid">
-      <div class="field full">
-        <label for="f-ap-codigo">Código de licencia</label>
-        <input type="text" name="licencia" id="f-ap-codigo" class="lic-codigo-input"
-               placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX" maxlength="35" required autocomplete="off"
-               pattern="[0-9BCDFGHJKMPQRTVWXYa-z A-Z-]*">
-        <div class="field-hint">
-          Ingrese el código. Tiene <b>un solo uso estricto</b>: se activa una
-          única vez, por lo que si ya lo utilizó quedará rechazado. Si la
-          suscripción sigue vigente, la nueva vigencia se suma a la fecha de
-          vencimiento actual; si ya venció, se inicia desde hoy.
-        </div>
-      </div>
+  <div class="note">
+    <i class="bi bi-info-circle"></i>
+    <div>
+      Solo el <b>Administrador (Cuenta Principal)</b> administra la suscripción. Cuando vence o se pausa,
+      el aplicativo bloquea el acceso de <b>todos</b> los usuarios excepto el Administrador (Cuenta Principal),
+      que siempre puede ingresar para renovar. Antes de vencer (15 días) se muestra un aviso.
     </div>
-    <div class="form-actions">
-      <button type="submit" class="btn btn-primary btn-lg"><i class="bi bi-arrow-repeat"></i> Aplicar licencia</button>
-    </div>
-  </form>
-</div>
-
-<div class="card">
-  <div class="card-head"><h2><i class="bi bi-sliders"></i> Estado del aplicativo</h2></div>
-  {% if s and s.activa %}
-  <form method="post" action="{{ url_for('suscripcion_pausar') }}" class="inline"
-        data-confirm="¿Pausar la suscripción? Todo el aplicativo quedará bloqueado (excepto el Administrador)."
-        data-confirm-title="Pausar suscripción" data-confirm-btn="Pausar" data-confirm-color="btn-red">
-    <button type="submit" class="btn btn-red"><i class="bi bi-pause-circle"></i> Pausar suscripción</button>
-  </form>
-  {% elif s %}
-  <form method="post" action="{{ url_for('suscripcion_pausar') }}" class="inline">
-    <button type="submit" class="btn btn-primary"><i class="bi bi-play-circle"></i> Reactivar suscripción</button>
-  </form>
-  {% endif %}
-</div>
-
-<div class="card">
-  <div class="card-head"><h2><i class="bi bi-clock-history"></i> Historial de movimientos</h2></div>
-  <div class="table-scroll">
-    <table class="table">
-      <thead>
-        <tr>
-          <th>Fecha</th>
-          <th>Acción</th>
-          <th>Plan</th>
-          <th>Inicio</th>
-          <th>Vencimiento</th>
-          <th>Nota</th>
-          <th>Registrado por</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for h in historial %}
-        <tr>
-          <td>{{ h.fecha_registro.strftime('%d/%m/%Y %H:%M') if h.fecha_registro else '—' }}</td>
-          <td>{{ h.accion }}</td>
-          <td>{{ h.plan }}</td>
-          <td>{{ h.fecha_inicio.strftime('%d/%m/%Y') if h.fecha_inicio else '—' }}</td>
-          <td>{{ h.fecha_fin.strftime('%d/%m/%Y') if h.fecha_fin else '—' }}</td>
-          <td class="wrap">{{ h.nota or '—' }}</td>
-          <td>{{ h.usuario or '—' }}</td>
-        </tr>
-        {% else %}
-        <tr><td colspan="7" class="empty">Aún no hay movimientos registrados.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
   </div>
 </div>
 
-<div class="card">
-  <div class="card-head"><h2><i class="bi bi-people"></i> Días restantes de licencia por usuario</h2></div>
-  <div class="table-scroll">
-    <table class="table">
-      <thead>
-        <tr>
-          <th>Usuario</th>
-          <th>Nombres</th>
-          <th>Estado</th>
-          <th>Plan</th>
-          <th class="num">Días restantes</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for d in dias_por_admin %}
-        <tr>
-          <td class="strong"><i class="bi bi-person-circle"></i> {{ d.usuario }}</td>
-          <td class="wrap">{{ d.nombres or '—' }}</td>
-          <td><span class="dev-label {{ 'on' if d.activo }}">{{ 'ACTIVO' if d.activo else 'INACTIVO' }}</span></td>
-          <td>{{ d.plan or '—' }}
-            {% if not d.propia %}<span class="badge badge-orange" title="Usa la licencia global">global</span>{% endif %}
-          </td>
-          <td class="num strong">{{ d.dias }} día(s)</td>
-        </tr>
-        {% else %}
-        <tr><td colspan="5" class="empty">Aún no hay administradores registrados.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
+<div id="panel-sus-licencias" class="agrup-panel" data-grupo="suscripcion" role="tabpanel" aria-labelledby="tab-sus-licencias" hidden>
+  <div class="card">
+    <div class="card-head"><h2><i class="bi bi-key"></i> Generar código de licencia</h2></div>
+    <form method="post" action="{{ url_for('licencia_generar') }}" class="form-panel" id="form-generar-licencia">
+      <div class="form-grid">
+        <div class="field">
+          <label for="f-sl-plan">Plan contratado</label>
+          <select name="plan" id="f-sl-plan">
+            {% for nombre, meses in PLANES.items() %}
+            <option value="{{ nombre }}">{{ nombre }} ({{ meses }} mes{{ 'es' if meses != 1 }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="f-sl-usuario_id">Usuario (Administrador) para la licencia</label>
+          <select name="usuario_id" id="f-sl-usuario_id" required>
+            {% for adm in admins %}
+            <option value="{{ adm.id }}"
+                    data-propia="{{ '1' if adm.susc_activa is not none else '0' }}"
+                    data-uuid="{{ adm.uuid_equipo or '' }}">
+              {{ adm.usuario }}{% if adm.nombres %} — {{ adm.nombres }}{% endif %}{% if not adm.activo %} (inactivo){% endif %}{% if adm.susc_activa is not none %} · licencia propia{% endif %}
+            </option>
+            {% endfor %}
+          </select>
+          <div class="field-hint" id="sus-licencia-elegida">
+            El usuario seleccionado no tiene licencia propia: usa la licencia global.
+          </div>
+        </div>
+        <div class="field full">
+          <label for="f-sl-uuid">UUID del computador autorizado</label>
+          <div class="uuid-field">
+            <input type="text" name="uuid_equipo" id="f-sl-uuid" class="lic-codigo-input"
+                   placeholder="XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX" maxlength="36"
+                   required autocomplete="off" spellcheck="false"
+                   value="{{ uuid_local or '' }}">
+            {% if uuid_local %}
+            <button type="button" class="btn btn-outline btn-sm" id="btn-uuid-local"
+                    data-uuid="{{ uuid_local }}">
+              <i class="bi bi-pc-display"></i> Usar el UUID de este equipo
+            </button>
+            {% endif %}
+          </div>
+          <div class="field-hint">
+            Pegue el UUID que aparece en la <b>página de suscripción vencida</b>
+            del computador del cliente (o use el de este equipo). El código
+            quedará vinculado a ese usuario y a <b>ese UUID</b>, con <b>un solo
+            uso estricto</b>: solo se activa una vez y únicamente en ese equipo.
+          </div>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-gold btn-lg" id="btn-generar-licencia"><i class="bi bi-key"></i> Generar código de licencia</button>
+      </div>
+    </form>
+    <div class="lic-resultado" id="licencia-resultado" hidden>
+      <div class="lic-resultado-cab">
+        <span><i class="bi bi-check-circle-fill"></i> Licencia generada</span>
+        <span class="lic-uuid-tag" id="lic-resultado-plan">—</span>
+      </div>
+      <div class="lic-resultado-valor">
+        <input type="text" id="licencia-generada-texto" class="lic-codigo-input" readonly aria-label="Código de licencia generado">
+        <button type="button" class="btn btn-outline" id="btn-copiar-licencia">
+          <i class="bi bi-clipboard"></i> <span id="lbl-copiar-licencia">Copiar código</span>
+        </button>
+      </div>
+      <div class="field-hint" id="lic-resultado-detalle"></div>
+    </div>
+    <div class="sus-eliminar">
+      <form method="post" action="{{ url_for('suscripcion_licencia_eliminar') }}" class="inline"
+            id="form-eliminar-licencia"
+            data-confirm="¿Eliminar la licencia propia del usuario seleccionado? Volverá a heredar la licencia global y podrá aplicar un código nuevo."
+            data-confirm-title="Eliminar licencia" data-confirm-btn="Eliminar licencia" data-confirm-color="btn-red">
+        <input type="hidden" name="usuario_id" id="f-el-usuario_id"
+               value="{{ admins[0].id if admins else '' }}">
+        <button type="submit" class="btn btn-red"><i class="bi bi-trash3"></i> Eliminar licencia del usuario seleccionado</button>
+      </form>
+      <span class="field-hint">La suscripción global no se modifica. El código ya usado mantiene su registro de un solo uso.</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2><i class="bi bi-key-fill"></i> Renovar con código de licencia</h2></div>
+    <form method="post" action="{{ url_for('licencia_subir') }}" class="form-panel">
+      <div class="form-grid">
+        <div class="field full">
+          <label for="f-ap-codigo">Código de licencia</label>
+          <input type="text" name="licencia" id="f-ap-codigo" class="lic-codigo-input"
+                 placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX" maxlength="35" required autocomplete="off"
+                 pattern="[0-9BCDFGHJKMPQRTVWXYa-z A-Z-]*">
+          <div class="field-hint">
+            Ingrese el código. Tiene <b>un solo uso estricto</b>: se activa una
+            única vez, por lo que si ya lo utilizó quedará rechazado. Si la
+            suscripción sigue vigente, la nueva vigencia se suma a la fecha de
+            vencimiento actual; si ya venció, se inicia desde hoy.
+          </div>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary btn-lg"><i class="bi bi-arrow-repeat"></i> Aplicar licencia</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2><i class="bi bi-people"></i> Días restantes de licencia por usuario</h2></div>
+    <div class="table-scroll">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Usuario</th>
+            <th>Nombres</th>
+            <th>Estado</th>
+            <th>Plan</th>
+            <th class="num">Días restantes</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for d in dias_por_admin %}
+          <tr>
+            <td class="strong"><i class="bi bi-person-circle"></i> {{ d.usuario }}</td>
+            <td class="wrap">{{ d.nombres or '—' }}</td>
+            <td><span class="dev-label {{ 'on' if d.activo }}">{{ 'ACTIVO' if d.activo else 'INACTIVO' }}</span></td>
+            <td>{{ d.plan or '—' }}
+              {% if not d.propia %}<span class="badge badge-orange" title="Usa la licencia global">global</span>{% endif %}
+            </td>
+            <td class="num strong">{{ d.dias }} día{{ 's' if d.dias != 1 }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" class="empty">Aún no hay administradores registrados.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </div>
 </div>
 
-<div class="note">
-  <i class="bi bi-info-circle"></i>
-  <div>
-    Solo el <b>Administrador (Cuenta Principal)</b> administra la suscripción. Cuando vence o se pausa,
-    el aplicativo bloquea el acceso de <b>todos</b> los usuarios excepto el Administrador (Cuenta Principal),
-    que siempre puede ingresar para renovar. Antes de vencer (15 días) se muestra un aviso.
+<div id="panel-sus-historial" class="agrup-panel" data-grupo="suscripcion" role="tabpanel" aria-labelledby="tab-sus-historial" hidden>
+  <div class="card">
+    <div class="card-head"><h2><i class="bi bi-boxes"></i> Portabilidad de usuarios</h2></div>
+    <div class="form-actions">
+      <form method="post" action="{{ url_for('suscripcion_exportar_usuarios') }}" class="inline">
+        <button type="submit" class="btn btn-primary"><i class="bi bi-download"></i> Exportar usuarios</button>
+      </form>
+      <button type="button" class="btn btn-gold" onclick="abrirImportarUsuarios();">
+        <i class="bi bi-upload"></i> Importar usuarios
+      </button>
+    </div>
+    <div class="note">
+      <i class="bi bi-info-circle"></i>
+      El archivo cifrado <b>.lic</b> transporta credenciales, UUID del equipo,
+      licencia y un respaldo independiente de la BD de cada Administrador.
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2><i class="bi bi-clock-history"></i> Historial de movimientos</h2></div>
+    <div class="table-scroll">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Acción</th>
+            <th>Plan</th>
+            <th>Inicio</th>
+            <th>Vencimiento</th>
+            <th>Nota</th>
+            <th>Registrado por</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for h in historial %}
+          <tr>
+            <td>{{ h.fecha_registro.strftime('%d/%m/%Y %H:%M') if h.fecha_registro else '—' }}</td>
+            <td>{{ h.accion }}</td>
+            <td>{{ h.plan }}</td>
+            <td>{{ h.fecha_inicio.strftime('%d/%m/%Y') if h.fecha_inicio else '—' }}</td>
+            <td>{{ h.fecha_fin.strftime('%d/%m/%Y') if h.fecha_fin else '—' }}</td>
+            <td class="wrap">{{ h.nota or '—' }}</td>
+            <td>{{ h.usuario or '—' }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="7" class="empty">Aún no hay movimientos registrados.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </div>
 </div>
 
@@ -263,18 +336,150 @@
     });
   })();
 
+  (function () {
+    var uuid = document.getElementById('f-sl-uuid');
+    if (!uuid) return;
+    function limpiar() {
+      var v = uuid.value.toUpperCase().replace(/[^0-9A-F]/g, '');
+      uuid.value = v.length === 32
+        ? [v.slice(0, 8), v.slice(8, 12), v.slice(12, 16),
+           v.slice(16, 20), v.slice(20)].join('-')
+        : uuid.value.toUpperCase().trim();
+    }
+    uuid.addEventListener('input', limpiar);
+    uuid.addEventListener('paste', function () { window.setTimeout(limpiar, 0); });
+    var usar = document.getElementById('btn-uuid-local');
+    if (usar) {
+      usar.addEventListener('click', function () {
+        uuid.value = usar.getAttribute('data-uuid') || '';
+        uuid.focus();
+      });
+    }
+  })();
+
+  (function () {
+    var sel = document.getElementById('f-sl-usuario_id');
+    var oculto = document.getElementById('f-el-usuario_id');
+    var aviso = document.getElementById('sus-licencia-elegida');
+    var uuidInp = document.getElementById('f-sl-uuid');
+    var uuidLocal = {{ (uuid_local or '') | tojson }};
+    if (!sel || !oculto) return;
+    function sincronizar() {
+      oculto.value = sel.value || '';
+      var opt = sel.options[sel.selectedIndex];
+      if (uuidInp && opt) {
+        var uUuid = opt.getAttribute('data-uuid') || '';
+        uuidInp.value = uUuid || uuidLocal || '';
+      }
+      if (!aviso) return;
+      var propia = opt && opt.getAttribute('data-propia') === '1';
+      aviso.textContent = propia
+        ? 'El usuario seleccionado tiene licencia propia; al eliminarla volverá a heredar la licencia global.'
+        : 'El usuario seleccionado no tiene licencia propia: usa la licencia global.';
+    }
+    sel.addEventListener('change', sincronizar);
+    sincronizar();
+  })();
+
+  (function () {
+    var form = document.getElementById('form-generar-licencia');
+    var btn = document.getElementById('btn-generar-licencia');
+    var resultado = document.getElementById('licencia-resultado');
+    var campo = document.getElementById('licencia-generada-texto');
+    var detalle = document.getElementById('lic-resultado-detalle');
+    var planeta = document.getElementById('lic-resultado-plan');
+    var copiar = document.getElementById('btn-copiar-licencia');
+    var etiqueta = document.getElementById('lbl-copiar-licencia');
+    if (!form || !btn || !resultado || !campo || !copiar) return;
+
+    btn.addEventListener('click', function () { resultado.hidden = true; });
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var htmlOriginal = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<i class="bi bi-arrow-repeat"></i> Generando...';
+      var datos = new FormData(form);
+      if (csrfValor && !datos.has('_csrf')) datos.append('_csrf', csrfValor);
+      fetch(form.action, {
+        method: 'POST', body: datos, credentials: 'same-origin',
+        headers: {
+          'X-Requested-With': 'XMLHttpRequest',
+          'X-CSRF-Token': csrfValor || ''
+        }
+      })
+      .then(function (r) {
+        return r.json().then(function (d) { return { ok: r.ok, datos: d }; },
+          function () { return { ok: false, datos: { error: 'Respuesta inválida del servidor.' } }; });
+      })
+      .then(function (res) {
+        if (!res.ok || !res.datos.ok) {
+          throw new Error(res.datos.error || 'No se pudo generar la licencia.');
+        }
+        campo.value = res.datos.codigo || '';
+        planeta.textContent = res.datos.plan || '—';
+        var nombre = res.datos.nombres ? ' (' + res.datos.nombres + ')' : '';
+        detalle.textContent = 'Código para ' + (res.datos.titular || 'el usuario') +
+          nombre + ', válido solo en el computador con UUID ' +
+          (res.datos.uuid_equipo || 'indicado') + '. Un solo uso estricto.';
+        resultado.hidden = false;
+        var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (resultado.scrollIntoView) {
+          resultado.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+        }
+        campo.focus();
+        campo.select();
+        if (typeof mostrarToast === 'function') {
+          mostrarToast('success', 'Licencia generada. Cópiela y entréguela al cliente.');
+        }
+      })
+      .catch(function (err) {
+        if (typeof mostrarToast === 'function') {
+          mostrarToast('error', err && err.message ? err.message : 'No se pudo generar la licencia.');
+        }
+      })
+      .then(function () {
+        btn.disabled = false;
+        btn.innerHTML = htmlOriginal;
+      });
+    });
+
+    copiar.addEventListener('click', function () {
+      var texto = campo.value;
+      if (!texto) return;
+      function ok() {
+        etiqueta.textContent = '¡Copiado!';
+        window.setTimeout(function () { etiqueta.textContent = 'Copiar código'; }, 2000);
+      }
+      function fallback() {
+        var ta = document.createElement('textarea');
+        ta.value = texto;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); ok(); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(texto).then(ok, fallback);
+      } else {
+        fallback();
+      }
+    });
+  })();
+
   function abrirImportarUsuarios() {
     var m = document.getElementById('modalImportar');
     if (m && !m.classList.contains('active')) {
-      m.classList.add('active');
-      var f = m.querySelector('input[name="archivo"]');
-      if (f) f.focus();
+      window.abrirDialogo(m, 'input[name="archivo"]');
     }
   }
   function cerrarImportarUsuarios() {
     var m = document.getElementById('modalImportar');
     if (m && m.classList.contains('active')) {
-      m.classList.remove('active');
+      window.cerrarDialogo(m);
     }
   }
   document.addEventListener('keydown', function (e) {

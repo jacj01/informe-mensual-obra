@@ -826,7 +826,7 @@ DOCUMENTOS_INFORME_FINAL = [
     "Panel fotográfico de la ejecución del Proyecto (antes, durante y después).",
     "Planos de replanteo finales del proyecto, visados por el residente y el supervisor o inspector.",
     "Cuaderno de obra, en original.",
-    "Documentos que sustenten los gastos efectuados en la ejecución del Proyecto de Inversión Pública (C/P, O/C, O/S, Pecosas, Planillas).",
+    "Documentos que sustenten los gastos efectuados en la ejecución del Proyecto de Inversión Pública (C/P, O/C, O/S, PeCOSA, Planillas).",
     "Resoluciones de aprobación y convenios.",
     "Actas de: entrega de terreno (adjuntar título de propiedad según corresponda), inicio de los trabajos, culminación de los trabajos, recepción del proyecto (según corresponda), internamiento de insumos nuevos y de insumos usados (materiales, herramientas) al almacén central de la Entidad.",
     "Licencia de construcción y conformidad de obra.",
@@ -1121,7 +1121,7 @@ def panel_datos(mes, anio=None):
     resumen_i.append({"concepto": (f"Gasto acumulado desde {anio - num_anios} hasta {anio}"
                                    if incluir else f"Gasto acumulado hasta {anio}"),
                       "monto": acum_total, "meta": 0})
-    resumen_i.append({"concepto": f"Saldo al {anio} (Ppto - Acumulado)",
+    resumen_i.append({"concepto": f"Saldo al {anio} (Presupuesto - Acumulado)",
                       "monto": round(et - acum_total, 2), "meta": 0})
     resumen_i.append({"concepto": f"Presupuesto Anual (PIN {anio}) (S/)",
                       "monto": pim, "meta": meta_num})
@@ -1358,7 +1358,7 @@ def panel_datos(mes, anio=None):
         "presupuesto_letras": monto_letras(et),
         "componentes_presupuesto": [{"label": lab, "monto": et_comp[comp]}
                                     for comp, lab in componentes_presupuesto]
-                                    + [{"label": "Ppto total segun exp. Tecnico", "monto": et}],
+                                    + [{"label": "Presupuesto total según Exp. Técnico", "monto": et}],
         "ejec_anuales": ejec_anuales,
         "gen": gen,
         "gen_total": acum_total,
@@ -1475,6 +1475,15 @@ def f05_datos(mes, anio):
     return secciones, total_gral, clasif_cols
 
 
+def _clave_insumo(descripcion, und=None):
+    """Clave normalizada (sin distinción de mayúsculas ni espacios extra) para agrupar insumos."""
+    d = " ".join((descripcion or "").split()).upper()
+    if und is None:
+        return d
+    u = " ".join((und or "").split()).upper()
+    return (d, u)
+
+
 def almacen_diario(mes, anio):
     """Movimiento diario de almacen por insumo con saldo corrido para FE-07."""
     movs = (AlmacenMovimiento.query
@@ -1483,9 +1492,14 @@ def almacen_diario(mes, anio):
     running = {}
     orden = []
     for m in movs:
-        key = (m.descripcion, m.und)
+        key = _clave_insumo(m.descripcion, m.und)
         if key not in running:
-            running[key] = {"balance": 0.0, "rows": []}
+            running[key] = {
+                "descripcion": " ".join((m.descripcion or "").split()),
+                "und": " ".join((m.und or "").split()),
+                "balance": 0.0,
+                "rows": [],
+            }
             orden.append(key)
         bal = running[key]["balance"]
         nuevo = bal + (m.cantidad or 0) if m.tipo == "E" else bal - (m.cantidad or 0)
@@ -1502,10 +1516,11 @@ def almacen_diario(mes, anio):
         total_ent += ent
         total_sal += sal
         items.append({
-            "descripcion": key[0], "und": key[1], "movs": len(rows),
+            "descripcion": info["descripcion"], "und": info["und"], "movs": len(rows),
             "cant_in": round(ent, 2), "cant_out": round(sal, 2),
             "saldo": round(ent - sal, 2), "rows": rows,
         })
+    items.sort(key=lambda x: (x["descripcion"] or "").upper())
     return {
         "insumos": len(items),
         "total_entradas": round(total_ent, 2),
@@ -1515,14 +1530,18 @@ def almacen_diario(mes, anio):
     }
 
 
-def saldo_insumo(descripcion, excluir_id=None):
-    """Saldo disponible (entradas - salidas) de un insumo, en todos los periodos."""
-    q = AlmacenMovimiento.query.filter(
-        AlmacenMovimiento.descripcion == (descripcion or ""))
+def saldo_insumo(descripcion, excluir_id=None, hasta_fecha=None):
+    """Saldo disponible (entradas - salidas) de un insumo, opcionalmente hasta una fecha."""
+    clave = _clave_insumo(descripcion)
+    q = AlmacenMovimiento.query
     if excluir_id:
         q = q.filter(AlmacenMovimiento.id != excluir_id)
+    if hasta_fecha is not None:
+        q = q.filter(AlmacenMovimiento.fecha <= hasta_fecha)
     saldo = 0.0
     for mv in q.all():
+        if _clave_insumo(mv.descripcion) != clave:
+            continue
         try:
             c = float(mv.cantidad or 0)
         except Exception:
@@ -1530,6 +1549,19 @@ def saldo_insumo(descripcion, excluir_id=None):
         saldo += c if mv.tipo == "E" else -c
     # No redondear prematuramente para evitar errores en comparaciones al 100%
     return saldo
+
+
+def ultima_salida_insumo(descripcion, excluir_id=None):
+    """Fecha más reciente de salida (tipo 'S') registrada para un insumo."""
+    clave = _clave_insumo(descripcion)
+    if not clave:
+        return None
+    q = AlmacenMovimiento.query.filter(AlmacenMovimiento.tipo == "S")
+    if excluir_id:
+        q = q.filter(AlmacenMovimiento.id != excluir_id)
+    fechas = [mv.fecha for mv in q.all()
+              if mv.fecha and _clave_insumo(mv.descripcion) == clave]
+    return max(fechas) if fechas else None
 
 
 def oc_para_material(descripcion):
@@ -1573,10 +1605,11 @@ def almacen_valorizado(mes, anio):
     items = {}
     orden = []
     for m in movs:
-        key = (m.descripcion, m.und)
+        key = _clave_insumo(m.descripcion, m.und)
         it = items.get(key)
         if it is None:
-            it = {"descripcion": m.descripcion, "und": m.und, "oc": "",
+            it = {"descripcion": " ".join((m.descripcion or "").split()),
+                  "und": " ".join((m.und or "").split()), "oc": "",
                   "cant_in": 0.0, "cant_out": 0.0, "valor_in": 0.0,
                   "valor_out": 0.0, "filas": []}
             items[key] = it
@@ -1629,8 +1662,9 @@ def almacen_items(mes, anio):
             .order_by(AlmacenMovimiento.fecha, AlmacenMovimiento.id).all())
     items = {}
     for m in movs:
-        key = (m.descripcion, m.und)
-        item = items.setdefault(key, {"descripcion": m.descripcion, "und": m.und,
+        key = _clave_insumo(m.descripcion, m.und)
+        item = items.setdefault(key, {"descripcion": " ".join((m.descripcion or "").split()),
+                                      "und": " ".join((m.und or "").split()),
                                       "entradas": [], "salidas": [], "pu": m.precio_unitario})
         if m.tipo == "E":
             item["entradas"].append(m)

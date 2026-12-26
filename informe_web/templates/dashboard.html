@@ -11,7 +11,11 @@
   {% set semaforo = 'red' %}
   {% set semaforo_txt = 'Negativo' %}
   {% set semaforo_msg = 'El saldo PIM ' ~ p.anio ~ ' es negativo: la ejecución (S/ ' ~ "{:,.2f}".format(k.ejecutado_anio) ~ ') ha superado el PIM asignado (S/ ' ~ "{:,.2f}".format(k.pim) ~ ').' %}
-{% elif saldo <= k.pim * 0.10 %}
+{% elif k.pim > 0 and saldo == 0 %}
+  {% set semaforo = 'red' %}
+  {% set semaforo_txt = 'Agotado' %}
+  {% set semaforo_msg = 'El saldo PIM ' ~ p.anio ~ ' se ha agotado y llegó a S/ 0.00 (ejecución total del presupuesto asignado).' %}
+{% elif k.pim > 0 and saldo <= k.pim * 0.10 %}
   {% set semaforo = 'amber' %}
   {% set semaforo_txt = 'Por agotarse' %}
   {% set semaforo_msg = 'El saldo PIM ' ~ p.anio ~ ' está próximo a agotarse: queda menos del 10% del presupuesto (S/ ' ~ "{:,.2f}".format(saldo) ~ ').' %}
@@ -48,14 +52,7 @@
 </div>
 
 <div class="kpi-grid">
-  <div class="card kpi">
-    <div class="kpi-icon teal"><i class="bi bi-file-earmark-text"></i></div>
-    <div>
-      <div class="kpi-label">Expediente Técnico</div>
-      <div class="kpi-value">S/ {{ "{:,.2f}".format(k.presupuesto_total) }}</div>
-      <div class="kpi-sub">Presupuesto total según ET</div>
-    </div>
-  </div>
+  {# Orden financiero: presupuesto vigente → ejecución → saldo → gasto del mes #}
   <div class="card kpi">
     <div class="kpi-icon blue"><i class="bi bi-cash-stack"></i></div>
     <div>
@@ -71,13 +68,6 @@
       <div class="kpi-sub">{{ "%.2f"|format(k.porc_anio) }}% del PIM</div>
     </div>
   </div>
-  <div class="card kpi">
-    <div class="kpi-icon purple"><i class="bi bi-wallet2"></i></div>
-    <div>
-      <div class="kpi-label">Gasto del mes ({{ MESES[p.mes_actual - 1][:3] }})</div>
-      <div class="kpi-value">S/ {{ "{:,.2f}".format(k.gasto_mes) }}</div>
-    </div>
-  </div>
   <div class="card kpi sem-{{ semaforo }}">
     <div class="kpi-icon orange"><i class="bi bi-hourglass-split"></i></div>
     <div>
@@ -89,6 +79,13 @@
         <span class="luz {{ 'on-rojo' if semaforo == 'red' else '' }}" title="Negativo"></span>
         <span class="semaforo-txt">{{ semaforo_txt }}</span>
       </div>
+    </div>
+  </div>
+  <div class="card kpi">
+    <div class="kpi-icon purple"><i class="bi bi-wallet2"></i></div>
+    <div>
+      <div class="kpi-label">Gasto del mes ({{ MESES[p.mes_actual - 1][:3] }})</div>
+      <div class="kpi-value">S/ {{ "{:,.2f}".format(k.gasto_mes) }}</div>
     </div>
   </div>
   {% if p.incluir_anios_anteriores %}
@@ -111,14 +108,24 @@
     </div>
   </div>
   {% endif %}
+  <div class="card kpi">
+    <div class="kpi-icon teal"><i class="bi bi-file-earmark-text"></i></div>
+    <div>
+      <div class="kpi-label">Expediente Técnico</div>
+      <div class="kpi-value">S/ {{ "{:,.2f}".format(k.presupuesto_total) }}</div>
+      <div class="kpi-sub">Presupuesto total según ET</div>
+    </div>
+  </div>
 </div>
 
 {% if semaforo != 'green' %}
-<div class="alert saldo-alert {{ 'alert-error saldo-alert-pulse' if semaforo == 'red' else 'alert-warning' }}" role="alert">
+<div class="alert saldo-alert {{ 'alert-error saldo-alert-pulse' if semaforo == 'red' else 'alert-warning' }}" role="alert" data-fija="1">
   <i class="bi {{ 'bi-exclamation-octagon-fill' if semaforo == 'red' else 'bi-exclamation-triangle-fill' }}"></i>
   <div>
-    {% if semaforo == 'red' %}
+    {% if saldo < 0 %}
     <b>¡ALERTA! Saldo PIM {{ p.anio }} NEGATIVO</b>
+    {% elif saldo == 0 %}
+    <b>¡ALERTA! Saldo PIM {{ p.anio }} AGOTADO (S/ 0.00)</b>
     {% else %}
     <b>Atención: el saldo PIM {{ p.anio }} está por agotarse</b>
     {% endif %}
@@ -132,13 +139,13 @@
     <div class="card-head">
       <h2><i class="bi bi-bar-chart-fill"></i> Ejecución presupuestal mensual {{ p.anio }}</h2>
     </div>
-    <div class="chart-box"><canvas id="chartMensual"></canvas></div>
+    <div class="chart-box"><canvas id="chartMensual" role="img" aria-label=""></canvas></div>
   </div>
   <div class="card">
     <div class="card-head">
       <h2><i class="bi bi-pie-chart-fill"></i> Participación por componente {{ p.anio }}</h2>
     </div>
-    <div class="chart-box"><canvas id="chartComponentes"></canvas></div>
+    <div class="chart-box"><canvas id="chartComponentes" role="img" aria-label=""></canvas></div>
   </div>
 </div>
 
@@ -221,6 +228,59 @@
   const porMes = {{ por_mes | tojson }};
   const porComp = {{ por_comp | tojson }};
   const meses = {{ MESES | tojson }};
+
+  // Resumen textual de las gráficas: mismo dato para lectores de pantalla y tabla oculta.
+  function fmtSoles(v) {
+    return 'S/ ' + Number(v || 0).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  function tablaAccesible(canvas, titulo, cabeceras, filas) {
+    var tabla = document.createElement('table');
+    tabla.className = 'sr-only';
+    var caption = document.createElement('caption');
+    caption.textContent = titulo;
+    tabla.appendChild(caption);
+    var thead = document.createElement('thead');
+    var trh = document.createElement('tr');
+    cabeceras.forEach(function (texto) {
+      var th = document.createElement('th');
+      th.setAttribute('scope', 'col');
+      th.textContent = texto;
+      trh.appendChild(th);
+    });
+    thead.appendChild(trh);
+    tabla.appendChild(thead);
+    var tbody = document.createElement('tbody');
+    filas.forEach(function (fila) {
+      var tr = document.createElement('tr');
+      fila.forEach(function (texto) {
+        var td = document.createElement('td');
+        td.textContent = texto;
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+    tabla.appendChild(tbody);
+    canvas.parentNode.appendChild(tabla);
+  }
+
+  var canvasMensual = document.getElementById('chartMensual');
+  var resumenMensual = 'Ejecución presupuestal mensual {{ p.anio }}. ' +
+    meses.map(function (m, i) { return m + ': ' + fmtSoles(porMes[i]); }).join('; ') + '.';
+  if (canvasMensual) {
+    canvasMensual.setAttribute('aria-label', resumenMensual);
+    tablaAccesible(canvasMensual, resumenMensual, ['Mes', 'Ejecutado'],
+      meses.map(function (m, i) { return [m, fmtSoles(porMes[i])]; }));
+  }
+
+  var nombresComp = Object.keys(porComp);
+  var resumenComp = 'Participación por componente {{ p.anio }}. ' +
+    nombresComp.map(function (n) { return n + ': ' + fmtSoles(porComp[n]); }).join('; ') + '.';
+  var canvasComp = document.getElementById('chartComponentes');
+  if (canvasComp) {
+    canvasComp.setAttribute('aria-label', resumenComp);
+    tablaAccesible(canvasComp, resumenComp, ['Componente', 'Importe'],
+      nombresComp.map(function (n) { return [n, fmtSoles(porComp[n])]; }));
+  }
 
   const TEMA_ACTUAL = {{ tema_actual | tojson }};
   const TEMAS_GRAF = {{ temas_json | tojson }};

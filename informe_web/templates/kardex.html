@@ -2,6 +2,8 @@
 {% block title %}Kardex de Almacén{% endblock %}
 {% block og_title %}Kardex de Almacén{% endblock %}
 {% block meta_description %}Kardex por material con saldo corrido del almacén de obra - {{ MESES[mes-1] }} {{ anio }}.{% endblock %}
+{% block heading %}Kardex de Almacén{% endblock %}
+{% block subheading %}Movimientos y saldo corrido por material · {{ MESES[mes-1] }} {{ anio }}{% endblock %}
 
 {% block content %}
 <div class="card">
@@ -9,15 +11,23 @@
     <h2><i class="bi bi-journal-text"></i> KARDEX - {{ MESES[mes-1] }} {{ anio }}</h2>
     <div style="display:flex;align-items:center;gap:10px">
       <form method="get" class="filters" style="margin:0">
-        <select name="material" onchange="this.form.submit()" style="padding:6px 12px;border:1px solid var(--borde);border-radius:8px;font-size:13px;background:#fff">
+        <select name="mes" aria-label="Mes" title="Mes del Kardex" onchange="guardarScrollY(); this.form.submit()">
+          {% for m in MESES %}
+          <option value="{{ loop.index }}" {{ 'selected' if loop.index == mes }}>{{ m }}</option>
+          {% endfor %}
+        </select>
+        <input type="number" name="anio" value="{{ anio }}" readonly aria-label="Año" title="Año configurado en la cabecera del proyecto">
+        <select name="material" aria-label="Material" title="Material" onchange="guardarScrollY(); this.form.submit()">
           <option value="">Todos los materiales</option>
-          {% set descripciones = items | map(attribute='descripcion') | unique %}
+          {% set descripciones = items | map(attribute='descripcion') | unique | list %}
+          {% if filtro and filtro not in descripciones %}{% set descripciones = descripciones + [filtro] %}{% endif %}
           {% for desc in descripciones %}
           <option value="{{ desc }}" {{ 'selected' if filtro == desc }}>{{ desc }}</option>
           {% endfor %}
         </select>
+        <button type="submit" class="btn btn-primary btn-sm" title="Generar el Kardex del mes seleccionado"><i class="bi bi-arrow-clockwise"></i> Generar</button>
       </form>
-      <a class="btn btn-print btn-sm" href="{{ url_for('imprimir_kardex', mes=mes, anio=anio, material=filtro) }}" target="_blank"><i class="bi bi-printer"></i> Imprimir</a>
+      <a class="btn btn-print btn-sm" href="{{ url_for('imprimir_kardex', mes=mes, anio=anio, material=filtro) }}" target="_blank" rel="noopener noreferrer"><i class="bi bi-printer"></i> Imprimir</a>
       <a class="btn btn-outline btn-sm" href="{{ url_for('almacen', mes=mes, anio=anio) }}"><i class="bi bi-arrow-left"></i> Volver</a>
     </div>
   </div>
@@ -52,13 +62,26 @@
   </div>
 </div>
 
+<div class="agrup-step">
+  <b><i class="bi bi-diagram-3"></i> Materiales del período</b>
+  <span id="progreso-kardex">Bloque 1 de {{ items|length }} · {{ items[0].descripcion }}</span>
+</div>
+<div class="agrup-tabs" role="tablist" aria-label="Materiales del kardex">
+  {% for item in items %}
+  <button type="button" class="agrup-tab {{ 'activo' if loop.first }}" id="tab-kdx-{{ loop.index0 }}" role="tab" aria-controls="panel-kdx-{{ loop.index0 }}" aria-selected="{{ 'true' if loop.first else 'false' }}" data-grupo="kardex" data-panel="panel-kdx-{{ loop.index0 }}" data-etiqueta="{{ item.descripcion }}" onclick="activarPanelAgrupado('kardex','panel-kdx-{{ loop.index0 }}',this)">
+    <span class="agrup-num">{{ '%02d'|format(loop.index) }}</span><span class="agrup-txt"><b>{{ item.descripcion }}</b><small>{{ item.und }} · saldo {{ "{:,.2f}".format(item.saldo) }}</small></span>
+  </button>
+  {% endfor %}
+</div>
+
 {% for item in items %}
+<div id="panel-kdx-{{ loop.index0 }}" class="agrup-panel" data-grupo="kardex" role="tabpanel" aria-labelledby="tab-kdx-{{ loop.index0 }}" {{ 'hidden' if not loop.first }}>
 <div class="card alm-card">
   <div class="card-head between">
     <h2><i class="bi bi-box-seam"></i> {{ item.descripcion }}</h2>
     <div class="alm-meta">
       <span><b>Und:</b> {{ item.und }}</span>
-      <span><b>Movs:</b> {{ item.movs }}</span>
+      <span><b>Movimientos:</b> {{ item.movs }}</span>
       <span class="ent"><b>Entradas:</b> {{ "{:,.2f}".format(item.cant_in) }}</span>
       <span class="sal"><b>Salidas:</b> {{ "{:,.2f}".format(item.cant_out) }}</span>
       <span><b>Saldo:</b> {{ "{:,.2f}".format(item.saldo) }}</span>
@@ -78,7 +101,7 @@
         </tr>
         <tr>
           <th class="num">Cant.</th>
-          <th>N° OC / Pecosa</th>
+          <th>N° OC / PeCOSA</th>
           <th>Proveedor</th>
           <th class="num">Cant.</th>
           <th>Actividad</th>
@@ -114,6 +137,7 @@
       </tbody>
     </table>
   </div>
+</div>
 </div>
 {% endfor %}
 {% else %}

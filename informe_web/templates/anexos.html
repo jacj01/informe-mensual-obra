@@ -22,8 +22,28 @@
   </p>
 </div>
 
+{% set bloques_anexo = [
+  {'id':'sustento','titulo':'Sustento y legal','detalle':'Anexos 07 a 09','codigos':['07','08','09']},
+  {'id':'ejecucion','titulo':'Ejecución y conformidad','detalle':'Anexos 10 a 13','codigos':['10','11','12','13']},
+  {'id':'plazos','titulo':'Plazos y adicionales','detalle':'Anexos 14 a 19','codigos':['14','15','16','17','18','19']}
+] %}
+
+<div class="agrup-step">
+  <b><i class="bi bi-diagram-3"></i> Clasificación de anexos</b>
+  <span id="progreso-anexos">Bloque 1 de 3 · Sustento y legal</span>
+</div>
+<div class="agrup-tabs" role="tablist" aria-label="Grupos de anexos">
+  {% for b in bloques_anexo %}
+  <button type="button" class="agrup-tab {{ 'activo' if loop.first }}" id="tab-ax-{{ b.id }}" role="tab" aria-controls="panel-ax-{{ b.id }}" aria-selected="{{ 'true' if loop.first else 'false' }}" data-grupo="anexos" data-panel="panel-ax-{{ b.id }}" data-etiqueta="{{ b.titulo }}" onclick="activarPanelAgrupado('anexos','panel-ax-{{ b.id }}',this)">
+    <span class="agrup-num">{{ '%02d'|format(loop.index) }}</span><span class="agrup-txt"><b>{{ b.titulo }}</b><small>{{ b.detalle }}</small></span>
+  </button>
+  {% endfor %}
+</div>
+
+{% for b in bloques_anexo %}
+<div id="panel-ax-{{ b.id }}" class="agrup-panel" data-grupo="anexos" role="tabpanel" aria-labelledby="tab-ax-{{ b.id }}" {{ 'hidden' if not loop.first }}>
 <div class="cards-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;margin-top:16px">
-  {% for ax in anexos %}
+  {% for ax in anexos if ax.codigo in b.codigos %}
   <div class="card" style="margin:0;display:flex;flex-direction:column">
     <div style="display:flex;align-items:center;gap:12px">
       <span style="display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:10px;background:var(--bg);color:var(--azul);font-size:1.3rem">
@@ -39,11 +59,13 @@
       <a class="btn btn-outline" href="{{ url_for('anexo_editar', cod=ax.codigo, mes=mes, anio=anio) }}">
         <i class="bi bi-pencil"></i> Editar
       </a>
-      <a class="btn btn-primary" href="{{ url_for('imprimir_anexo', cod=ax.codigo, mes=mes, anio=anio) }}" target="_blank">
+      <a class="btn btn-primary" href="{{ url_for('imprimir_anexo', cod=ax.codigo, mes=mes, anio=anio) }}" target="_blank" rel="noopener noreferrer">
         <i class="bi bi-printer"></i> Imprimir
       </a>
     </div>
   </div>
   {% endfor %}
 </div>
+</div>
+{% endfor %}
 {% endblock %}

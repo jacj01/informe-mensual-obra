@@ -40,7 +40,7 @@
             <th>Componente</th><th>Clasificador</th><th>Detalle</th>
             <th class="num">Exp. Técnico (S/)</th>
             {% for yr in anios_list %}
-            <th class="num">Ejec. {{ yr }}<br><small>Meta: <input class="cell-meta" type="text" inputmode="decimal" name="meta_{{ yr }}" value="{{ p['meta_ejec' ~ yr] if p['meta_ejec' ~ yr] is not none else 0 }}" autocomplete="off" style="width:90px;font-size:0.8em;padding:3px 5px"></small></th>
+            <th class="num">Ejec. {{ yr }}<br><small>Meta: <input class="cell-meta" type="text" inputmode="decimal" name="meta_{{ yr }}" aria-label="Meta de ejecución {{ yr }}" value="{{ p['meta_ejec' ~ yr] if p['meta_ejec' ~ yr] is not none else 0 }}" autocomplete="off" style="width:90px;font-size:0.8em;padding:3px 5px"></small></th>
             {% endfor %}
             <th class="num">PIM {{ anio_actual }}</th>
           </tr>
@@ -51,11 +51,11 @@
             <td>{{ c.componente }}</td>
             <td>{{ c.clasificador }}</td>
             <td>{{ c.detalle }}</td>
-            <td class="num"><input class="cell total-et monto" type="text" inputmode="decimal" name="et_{{ c.id }}" value="{{ c.et }}" autocomplete="off"></td>
+            <td class="num"><input class="cell total-et monto" type="text" inputmode="decimal" name="et_{{ c.id }}" aria-label="Ejecución total de {{ c.componente }}" value="{{ c.et }}" autocomplete="off"></td>
             {% for yr in anios_list %}
-            <td class="num"><input class="cell total-anio monto" type="text" inputmode="decimal" name="ejec{{ yr }}_{{ c.id }}" value="{{ c['ejec' ~ yr] if c['ejec' ~ yr] is not none else 0 }}" autocomplete="off" data-prefix="ejec{{ yr }}"></td>
+            <td class="num"><input class="cell total-anio monto" type="text" inputmode="decimal" name="ejec{{ yr }}_{{ c.id }}" aria-label="Ejecución {{ yr }} de {{ c.componente }}" value="{{ c['ejec' ~ yr] if c['ejec' ~ yr] is not none else 0 }}" autocomplete="off" data-prefix="ejec{{ yr }}"></td>
             {% endfor %}
-            <td class="num"><input class="cell total-pim monto" type="text" inputmode="decimal" name="pim_{{ c.id }}" value="{{ c.pim2026 }}" autocomplete="off"></td>
+            <td class="num"><input class="cell total-pim monto" type="text" inputmode="decimal" name="pim_{{ c.id }}" aria-label="PIM {{ anio_actual }} de {{ c.componente }}" value="{{ c.pim2026 }}" autocomplete="off"></td>
           </tr>
           {% endfor %}
         </tbody>

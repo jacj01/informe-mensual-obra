@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Material{% endblock %}
+{% block meta_description %}Registro o edición de materiales o servicios vinculados a una orden de compra o servicio.{% endblock %}
 {% block heading %}{{ 'Editar material' if d.id else 'Ingresar material / servicio' }}{% endblock %}
 {% block subheading %}Material o servicio de la orden {{ g.tipo_doc }} N° {{ g.num_doc }}{% endblock %}
 

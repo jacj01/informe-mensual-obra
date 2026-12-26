@@ -7,7 +7,7 @@
 <meta name="description" content="Tareo mensual de personal de obra en administración directa. Lista de obreros y técnicos con días trabajados, domingos, feriados y total de días por período. Incluye resumen por cargo y estado de devengado. Imprimir planilla de pagos con firma del supervisor.">
 <title>TAREO MENSUAL - {{ MESES[mes-1] }} {{ anio }}</title>
 <link rel="icon" href="{{ url_for('static', filename='img/Logo.png') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/print.css', v=16) }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/print.css', v=30) }}">
 {{ tema_css|safe }}
 <style>
   .panel-titulo { font-size: 9.5pt; font-weight: 800; color: var(--azul-osc); text-transform: uppercase;
@@ -50,13 +50,18 @@
 </div>
 
 {% macro tabla_tareo(lista, resumen, total_dias, etiqueta) %}
+{% set n_dias_tareo = calendario|length or 31 %}
+{% set ancho_fijo_tareo = 38.305 %}
+{% set ancho_resumen_tareo = 10.328 %}
+{% set ancho_dia_tareo = ((100 - ancho_fijo_tareo - ancho_resumen_tareo) / n_dias_tareo) | round(3) %}
+{% set ancho_ultimo_dia_tareo = 100 - ancho_fijo_tareo - ancho_resumen_tareo - ancho_dia_tareo * (n_dias_tareo - 1) %}
 <div class="panel-titulo">{{ etiqueta }} - {{ MESES[mes-1] }} {{ anio }}</div>
 <table class="tabla">
   <colgroup>
-    <col style="width:5mm"><col style="width:36mm"><col style="width:14mm"><col style="width:14mm">
-    <col style="width:5mm"><col style="width:16mm"><col style="width:14mm">
-    {% for d in calendario %}<col style="width:4.5mm">{% endfor %}
-    <col style="width:7mm"><col style="width:7mm"><col style="width:7mm"><col style="width:7mm">
+    <col style="width:1.842%"><col style="width:13.260%"><col style="width:5.156%"><col style="width:5.156%">
+    <col style="width:1.842%"><col style="width:5.893%"><col style="width:5.156%">
+    {% for d in calendario %}<col style="width:{{ '%.3f'|format(ancho_ultimo_dia_tareo if loop.last else ancho_dia_tareo) }}%">{% endfor %}
+    <col style="width:2.582%"><col style="width:2.582%"><col style="width:2.582%"><col style="width:2.582%">
   </colgroup>
   <thead>
     <tr>
@@ -120,10 +125,10 @@
 <div class="tabla-resumen">
   <table class="tabla">
     <colgroup>
-      <col style="width:5mm"><col style="width:36mm"><col style="width:14mm"><col style="width:14mm">
-      <col style="width:5mm"><col style="width:16mm"><col style="width:14mm">
-      {% for d in calendario %}<col style="width:4.5mm">{% endfor %}
-      <col style="width:7mm"><col style="width:7mm"><col style="width:7mm"><col style="width:7mm">
+      <col style="width:1.842%"><col style="width:13.260%"><col style="width:5.156%"><col style="width:5.156%">
+      <col style="width:1.842%"><col style="width:5.893%"><col style="width:5.156%">
+      {% for d in calendario %}<col style="width:{{ '%.3f'|format(ancho_ultimo_dia_tareo if loop.last else ancho_dia_tareo) }}%">{% endfor %}
+      <col style="width:2.582%"><col style="width:2.582%"><col style="width:2.582%"><col style="width:2.582%">
     </colgroup>
     <tbody>
     {% for r in resumen %}
@@ -165,6 +170,7 @@
     </div>
     <div class="enc-der">
       <div class="periodo">PERIODO: {{ MESES[mes-1] }} - {{ anio }}</div>
+      <div class="num-doc" style="margin-top:6px">TAREO</div>
     </div>
   </div>
 

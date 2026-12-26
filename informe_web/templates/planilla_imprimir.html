@@ -7,7 +7,7 @@
 <meta name="description" content="Planilla de pagos de personal de obra: listado completo de obreros y técnicos con sueldo base, horas extras, descuentos por ley, deducciones y total a pagar por período. Incluye días trabajados, domingos, feriados, total de días y firmas del supervisor y contador. Informe quincenal o mensual de nómina en administración directa.">
 <title>PLANILLA DE PAGOS - {{ MESES[mes-1] }} {{ anio }}</title>
 <link rel="icon" href="{{ url_for('static', filename='img/Logo.png') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/print.css', v=16) }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/print.css', v=30) }}">
 {{ tema_css|safe }}
 <style>
   .panel-titulo { font-size: 9.5pt; font-weight: 800; color: var(--azul-osc); text-transform: uppercase;
@@ -16,7 +16,7 @@
   table.tabla th, table.tabla td { padding: 2px 3px; font-size: 6.6pt; }
   table.tabla thead th { font-size: 6pt; padding: 4px 2px; }
   table.tabla td.monto { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 6.3pt; padding: 2px 1px; }
-  td.nombre { text-align: left; padding-left: 5px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 130px; }
+  td.nombre { text-align: left; padding-left: 5px !important; white-space: normal; overflow-wrap: anywhere; }
   .fila-resumen td { background: var(--bg); font-weight: 700; border-top: 1.4px solid var(--borde); font-size: 6.8pt; }
   .fila-total td { background: var(--azul-osc); color: #fff; font-weight: 800; font-size: 7pt; }
   .firma-celda, .huella-celda { height: 78px; }
@@ -91,6 +91,7 @@
     </div>
     <div class="enc-der">
       <div class="periodo">PERIODO: {{ MESES[mes-1] }} - {{ anio }}</div>
+      <div class="num-doc" style="margin-top:6px">PLANILLA</div>
     </div>
   </div>
 
@@ -112,21 +113,21 @@
   <div class="panel-titulo">Personal Obrero - Construcción Civil</div>
   <table class="tabla">
     <colgroup>
-      <col style="width:5mm"><col style="width:30mm"><col style="width:12mm"><col style="width:13mm">
-      <col style="width:5mm"><col style="width:5mm"><col style="width:5mm"><col style="width:6mm">
       {% if con_beneficios %}
-      <col style="width:14mm"><col style="width:12mm"><col style="width:12mm"><col style="width:12mm"><col style="width:12mm">
+      <col style="width:1.792%"><col style="width:10.753%"><col style="width:4.301%"><col style="width:4.660%">
+      <col style="width:1.792%"><col style="width:1.792%"><col style="width:1.792%"><col style="width:2.151%">
+      <col style="width:5.018%"><col style="width:4.301%"><col style="width:4.301%"><col style="width:4.301%"><col style="width:4.301%">
+      <col style="width:4.301%"><col style="width:4.301%"><col style="width:4.301%"><col style="width:4.301%">
+      <col style="width:5.376%">
+      <col style="width:4.301%"><col style="width:4.301%"><col style="width:5.376%">
+      <col style="width:6.452%"><col style="width:5.735%">
       {% else %}
-      <col style="width:22mm">
+      <col style="width:3.289%"><col style="width:19.737%"><col style="width:7.895%"><col style="width:8.555%">
+      <col style="width:3.289%"><col style="width:3.289%"><col style="width:3.289%"><col style="width:3.947%">
+      <col style="width:14.474%">
+      <col style="width:9.868%">
+      <col style="width:11.842%"><col style="width:10.526%">
       {% endif %}
-      {% if con_beneficios %}
-      <col style="width:12mm"><col style="width:12mm"><col style="width:12mm"><col style="width:12mm">
-      {% endif %}
-      <col style="width:15mm">
-      {% if con_beneficios %}
-      <col style="width:12mm"><col style="width:12mm"><col style="width:15mm">
-      {% endif %}
-      <col style="width:18mm"><col style="width:16mm">
     </colgroup>
     <thead>
       <tr>
@@ -192,12 +193,19 @@
   <div class="panel-titulo">Personal Técnico y Administrativo - D.L. 728</div>
   <table class="tabla">
     <colgroup>
-      <col style="width:5mm"><col style="width:36mm"><col style="width:12mm"><col style="width:13mm">
-      <col style="width:8mm"><col style="width:8mm"><col style="width:8mm">
-      {% if con_beneficios %}<col style="width:13mm"><col style="width:13mm"><col style="width:13mm">{% endif %}
-      <col style="width:16mm">
-      {% if con_beneficios %}<col style="width:13mm"><col style="width:16mm">{% endif %}
-      <col style="width:22mm"><col style="width:18mm">
+      {% if con_beneficios %}
+      <col style="width:2.336%"><col style="width:16.822%"><col style="width:5.608%"><col style="width:6.075%">
+      <col style="width:3.738%"><col style="width:3.738%"><col style="width:3.738%">
+      <col style="width:6.075%"><col style="width:6.075%"><col style="width:6.075%">
+      <col style="width:7.477%">
+      <col style="width:6.075%"><col style="width:7.477%">
+      <col style="width:10.280%"><col style="width:8.411%">
+      {% else %}
+      <col style="width:3.425%"><col style="width:24.658%"><col style="width:8.219%"><col style="width:8.905%">
+      <col style="width:5.479%"><col style="width:5.479%"><col style="width:5.479%">
+      <col style="width:10.959%">
+      <col style="width:15.068%"><col style="width:12.329%">
+      {% endif %}
     </colgroup>
     <thead>
       <tr>

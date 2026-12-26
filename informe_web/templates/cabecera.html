@@ -35,14 +35,54 @@
 .tema-combo-opt{display:flex;align-items:center;gap:8px;width:100%;border:none;background:none;padding:8px 10px;border-radius:6px;cursor:pointer;font:inherit;color:var(--texto);text-align:left}
 .tema-combo-opt:hover{background:var(--bg)}
 .tema-combo-opt.activo{background:rgba(var(--azul-rgb),.10)}
+.tema-combo-opt.resaltado{outline:2px solid var(--azul);outline-offset:-2px}
 .tema-combo-opt .bi-check{margin-left:auto;color:var(--azul);opacity:0;font-size:13px}
 .tema-combo-opt.activo .bi-check{opacity:1}
 @media (max-width:1150px){
   .cabecera-tema{flex:1 1 100%;border-left:none;border-top:1px solid var(--borde);padding-left:0;padding-top:14px}
 }
+.cabecera-stepbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;margin-bottom:10px}
+.cabecera-stepbar b{font-size:12px;color:var(--texto)}
+.cabecera-stepbar span{font-size:11px;color:var(--texto2)}
+.cabecera-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:18px;padding:6px;background:var(--modo-card);border:1px solid var(--modo-linea);border-radius:12px;box-shadow:0 1px 2px rgba(15,23,42,.05)}
+.cabecera-tab{display:flex;align-items:center;gap:10px;min-width:0;padding:10px 12px;text-align:left;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--texto2);font:inherit;cursor:pointer;transition:background-color .15s,border-color .15s,color .15s}
+.cabecera-tab:hover{background:var(--tema-tinte,var(--modo-tint));color:var(--texto)}
+.cabecera-tab.activo{background:var(--tema-tinte,var(--modo-tint));border-color:var(--tema-borde,var(--borde));color:var(--texto);box-shadow:inset 0 -2px 0 var(--tema-linea,var(--azul))}
+.cabecera-tab:focus-visible{outline:2px solid var(--azul);outline-offset:2px}
+.cabecera-tab-num{flex:0 0 auto;padding:5px 6px;border:1px solid var(--tema-borde,var(--borde));border-radius:6px;background:var(--modo-card);color:var(--tema-linea,var(--azul));font:700 11px/1 var(--obra-mono,ui-monospace,monospace)}
+.cabecera-tab-txt{display:block;min-width:0}
+.cabecera-tab-txt b{display:block;font-size:12.5px;line-height:1.2}
+.cabecera-tab-txt small{display:block;margin-top:3px;font-size:10.5px;color:var(--texto2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cabecera-tab.activo .cabecera-tab-txt small{color:var(--texto)}
+.cabecera-panel[hidden]{display:none!important}
+.cabecera-panel{animation:cabecera-enter .18s ease-out}
+@keyframes cabecera-enter{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media (max-width:760px){.cabecera-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:430px){.cabecera-tabs{grid-template-columns:1fr}.cabecera-tab-txt small{white-space:normal}}
+@media (prefers-reduced-motion:reduce){.cabecera-panel{animation:none}}
 
 </style>
 <form method="post" class="form-panel form-panel-cabecera" enctype="multipart/form-data" data-no-validar novalidate>
+  <div class="cabecera-stepbar">
+    <b><i class="bi bi-diagram-3"></i> Configuración por expediente</b>
+    <span id="cabecera-progreso">Bloque 1 de 4 · Identidad visual</span>
+  </div>
+  <div class="cabecera-tabs" role="tablist" aria-label="Secciones de la cabecera">
+    <button type="button" class="cabecera-tab activo" id="tab-identidad" role="tab" aria-controls="panel-identidad" aria-selected="true" data-panel="panel-identidad" data-etiqueta="Identidad visual" onclick="activarPanelCabecera('panel-identidad', this)">
+      <span class="cabecera-tab-num">01</span><span class="cabecera-tab-txt"><b>Identidad visual</b><small>Logo y color del aplicativo</small></span>
+    </button>
+    <button type="button" class="cabecera-tab" id="tab-periodo" role="tab" aria-controls="panel-periodo" aria-selected="false" data-panel="panel-periodo" data-etiqueta="Período y proyecto" onclick="activarPanelCabecera('panel-periodo', this)">
+      <span class="cabecera-tab-num">02</span><span class="cabecera-tab-txt"><b>Período y proyecto</b><small>CUI, ubicación y entidad</small></span>
+    </button>
+    <button type="button" class="cabecera-tab" id="tab-equipo" role="tab" aria-controls="panel-equipo" aria-selected="false" data-panel="panel-equipo" data-etiqueta="Equipo y cronograma" onclick="activarPanelCabecera('panel-equipo', this)">
+      <span class="cabecera-tab-num">03</span><span class="cabecera-tab-txt"><b>Equipo y cronograma</b><small>Responsables y adicionales</small></span>
+    </button>
+    <button type="button" class="cabecera-tab" id="tab-presupuesto" role="tab" aria-controls="panel-presupuesto" aria-selected="false" data-panel="panel-presupuesto" data-etiqueta="Clasificadores y presupuesto" onclick="activarPanelCabecera('panel-presupuesto', this)">
+      <span class="cabecera-tab-num">04</span><span class="cabecera-tab-txt"><b>Clasificadores y presupuesto</b><small>Códigos SIAF y montos</small></span>
+    </button>
+  </div>
+
+  <div id="panel-identidad" class="cabecera-panel" role="tabpanel" aria-labelledby="tab-identidad">
   <div class="card">
     <div class="card-head"><h2><i class="bi bi-image"></i> Logo / Escudo de la Entidad</h2></div>
     <div class="cabecera-logo-row">
@@ -57,7 +97,7 @@
       </div>
       <div style="flex:1">
         <p style="margin:0 0 8px;font-size:13px;color:var(--texto2)">Suba el escudo o logo de la entidad en formato PNG, JPG o SVG. Esta imagen se utilizará en todas las hojas de impresión.</p>
-        <input type="file" name="logo" id="logo-input" accept="image/png,image/jpeg,image/jpg,image/gif,image/svg+xml,image/webp" style="display:none" onchange="subirLogo(this)">
+        <input type="file" name="logo" id="logo-input" accept="image/png,image/jpeg,image/jpg,image/gif,image/svg+xml,image/webp" style="display:none" aria-label="Seleccionar logotipo de la entidad" onchange="subirLogo(this)">
         <button type="button" class="btn btn-primary" onclick="document.getElementById('logo-input').click()"><i class="bi bi-upload"></i> Seleccionar imagen</button>
         <span id="logo-status" style="margin-left:8px;font-size:12px;color:var(--verde);display:none"><i class="bi bi-check-circle"></i> Guardado</span>
       </div>
@@ -66,16 +106,16 @@
         <p class="cabecera-tema-hint">Elija la paleta. Se aplica a toda la interfaz y a las hojas de impresión.</p>
         {% set t_act = (temas_disponibles | selectattr('clave', 'equalto', tema_actual) | list | first) %}
         <div id="tema-picker" class="tema-combo">
-          <button type="button" class="tema-combo-btn" id="tema-combo-btn" aria-haspopup="listbox" aria-expanded="false" onclick="toggleTemaCombo()">
+          <button type="button" class="tema-combo-btn" id="tema-combo-btn" aria-haspopup="listbox" aria-controls="tema-combo-list" aria-expanded="false" onclick="toggleTemaCombo()">
             <span id="tema-combo-valor" style="display:flex;align-items:center;gap:8px">
               <span class="tema-dots">{% for c in t_act.swatches %}<span class="tema-dot" style="background:{{ c }};margin-left:{{ '-6px' if not loop.first else '0' }}"></span>{% endfor %}</span>
               <span class="tema-nombre">{{ t_act.nombre }}</span>
             </span>
             <i class="bi bi-chevron-down"></i>
           </button>
-          <div class="tema-combo-menu" role="listbox">
+          <div class="tema-combo-menu" id="tema-combo-list" role="listbox" aria-label="Paletas de color disponibles">
             {% for t in temas_disponibles %}
-            <button type="button" class="tema-combo-opt{{ ' activo' if t.clave == tema_actual }}" role="option" data-tema="{{ t.clave }}" onclick="elegirTema('{{ t.clave }}', this)">
+            <button type="button" class="tema-combo-opt{{ ' activo' if t.clave == tema_actual }}" id="tema-opt-{{ loop.index }}" role="option" tabindex="-1" aria-selected="{{ 'true' if t.clave == tema_actual else 'false' }}" data-tema="{{ t.clave }}" onclick="elegirTema('{{ t.clave }}', this)">
               <span class="tema-dots">{% for c in t.swatches %}<span class="tema-dot" style="background:{{ c }};margin-left:{{ '-6px' if not loop.first else '0' }}"></span>{% endfor %}</span>
               <span class="tema-nombre">{{ t.nombre }}</span>
               <i class="bi bi-check"></i>
@@ -87,7 +127,9 @@
       </div>
     </div>
   </div>
+  </div>
 
+  <div id="panel-periodo" class="cabecera-panel" role="tabpanel" aria-labelledby="tab-periodo" hidden>
   <div class="card">
     <div class="card-head"><h2><i class="bi bi-1-circle"></i> Período del informe</h2></div>
     <div class="form-grid form-grid-cabecera">
@@ -147,11 +189,11 @@
       </div>
       <div class="field">
         <label for="f-viabilidad">Declaratoria de viabilidad</label>
-        <input type="text" name="viabilidad" id="f-viabilidad" value="{{ p.viabilidad or '' }}" placeholder="Ej.: VIABLE - Informe N° 123-2023">
+        <input type="text" name="viabilidad" id="f-viabilidad" value="{{ p.viabilidad or '' }}" placeholder="Ej.: VIABLE - Informe N° 123-2026">
       </div>
       <div class="field">
         <label for="f-horizonte">Horizonte del proyecto</label>
-        <input type="text" name="horizonte" id="f-horizonte" value="{{ p.horizonte or '' }}" placeholder="Ej.: 2023 - 2026">
+        <input type="text" name="horizonte" id="f-horizonte" value="{{ p.horizonte or '' }}" placeholder="Ej.: 2024 - 2026">
       </div>
       <div class="field">
         <label for="f-sector">Sector</label>
@@ -201,7 +243,7 @@
       </div>
       <div class="field">
         <label for="f-aprobacion">Aprobación</label>
-        <input type="text" name="aprobacion" id="f-aprobacion" value="{{ p.aprobacion }}" placeholder="Ej.: RESOLUCION DE ALCALDIA N° 92-A-2023">
+        <input type="text" name="aprobacion" id="f-aprobacion" value="{{ p.aprobacion }}" placeholder="Ej.: RESOLUCION DE ALCALDIA N° 92-A-2026">
       </div>
       <div class="field">
         <label for="f-fecha_aprobacion">Fecha de resolución</label>
@@ -209,7 +251,9 @@
       </div>
     </div>
   </div>
+  </div>
 
+  <div id="panel-equipo" class="cabecera-panel" role="tabpanel" aria-labelledby="tab-equipo" hidden>
   <div class="card">
     <div class="card-head"><h2><i class="bi bi-3-circle"></i> Equipo de gestión</h2></div>
     <div class="form-grid form-grid-cabecera">
@@ -260,21 +304,21 @@
     <div class="card-head"><h2><i class="bi bi-4-circle"></i> Cronograma y adicional de obra</h2></div>
     <div class="form-grid form-grid-cabecera">
       <div class="field">
-        <label>Fecha de inicio de obra</label>
+        <label for="fecha_inicio">Fecha de inicio de obra</label>
         <input type="date" name="fecha_inicio" id="fecha_inicio"
                value="{{ p.fecha_inicio.strftime('%Y-%m-%d') if p.fecha_inicio else '' }}">
       </div>
       <div class="field">
-        <label>Fecha de fin de obra</label>
+        <label for="fecha_fin">Fecha de fin de obra</label>
         <input type="date" name="fecha_fin" id="fecha_fin"
                value="{{ p.fecha_fin.strftime('%Y-%m-%d') if p.fecha_fin else '' }}">
       </div>
       <div class="field">
-        <label>Días de ejecución</label>
+        <label for="dias_ejecucion">Días de ejecución</label>
         <input type="number" name="dias_ejecucion" id="dias_ejecucion" min="0"
                value="{{ p.dias_ejecucion }}">
         <div id="dias-total-badge" style="margin-top:4px;font-size:12px;color:var(--azul);font-weight:600;display:none">
-          <i class="bi bi-calendar3"></i> Total: <span id="dias-total-val">0</span> días (ejecución + adicionales)
+          <i class="bi bi-calendar3"></i> Total: <span id="dias-total-val">0</span> <span id="dias-total-label">días</span> (ejecución + adicionales)
         </div>
       </div>
     </div>
@@ -291,7 +335,9 @@
       </div>
     </div>
   </div>
+  </div>
 
+  <div id="panel-presupuesto" class="cabecera-panel" role="tabpanel" aria-labelledby="tab-presupuesto" hidden>
   <div class="card">
     <div class="card-head"><h2><i class="bi bi-5-circle"></i> Clasificadores de gasto</h2></div>
     <div class="form-grid form-grid-cabecera">
@@ -441,6 +487,7 @@
      <input type="hidden" name="elaboracion_expediente" value="">
      <input type="hidden" name="liquidacion_obra" value="">
   </div>
+  </div>
 
   <!-- Modal agregar clasificador -->
   <div class="modal" id="modalClasif" role="dialog" aria-modal="true" aria-labelledby="modalClasifTitle">
@@ -505,7 +552,6 @@
       </div>
     </div>
   </div>
-  </div>
 
   <div class="form-actions" style="margin-top:18px;padding:18px 24px;background:var(--card,#fff);border:1px solid var(--borde,#e2e8f0);border-radius:12px">
     <button type="submit" class="btn btn-primary btn-lg" formnovalidate><i class="bi bi-check2-circle"></i> Guardar cabecera</button>
@@ -517,22 +563,93 @@
 {% block scripts %}
 <script>
   var TEMAS_APP = {{ temas_json|tojson }};
+
+  var CABECERA_PANELES = ['panel-identidad', 'panel-periodo', 'panel-equipo', 'panel-presupuesto'];
+  function activarPanelCabecera(id, boton) {
+    var indice = CABECERA_PANELES.indexOf(id);
+    if (indice < 0) indice = 0;
+    var real = CABECERA_PANELES[indice];
+    CABECERA_PANELES.forEach(function (pid) {
+      var panel = document.getElementById(pid);
+      if (panel) {
+        panel.hidden = pid !== real;
+        panel.classList.toggle('activo', pid === real);
+      }
+    });
+    document.querySelectorAll('.cabecera-tab').forEach(function (b) {
+      var activo = b.getAttribute('data-panel') === real;
+      b.classList.toggle('activo', activo);
+      b.setAttribute('aria-selected', activo ? 'true' : 'false');
+      b.tabIndex = activo ? 0 : -1;
+    });
+    var progreso = document.getElementById('cabecera-progreso');
+    var tab = boton || document.querySelector('.cabecera-tab[data-panel="' + real + '"]');
+    if (progreso && tab) {
+      progreso.textContent = 'Bloque ' + (indice + 1) + ' de 4 · ' + (tab.getAttribute('data-etiqueta') || '');
+    }
+    try { localStorage.removeItem('informe_cabecera_panel'); } catch (e) {}
+  }
+  document.addEventListener('DOMContentLoaded', function () {
+    var inicial = 'panel-identidad';
+    if (location.hash.indexOf('#panel-') === 0) inicial = location.hash.slice(1);
+    activarPanelCabecera(inicial);
+    window.addEventListener('pageshow', function (e) {
+      if (e.persisted) activarPanelCabecera('panel-identidad');
+    });
+    var tablist = document.querySelector('.cabecera-tabs');
+    if (tablist) {
+      tablist.addEventListener('keydown', function (e) {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        var tabs = [].slice.call(tablist.querySelectorAll('.cabecera-tab'));
+        var i = tabs.indexOf(document.activeElement);
+        if (i < 0) return;
+        e.preventDefault();
+        var next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+        next.focus();
+        activarPanelCabecera(next.getAttribute('data-panel'), next);
+      });
+    }
+  });
+
   function aplicarTemaVisual(clave) {
     var t = TEMAS_APP[clave];
     if (!t) return;
+    window.temaActual = clave;
+    var oscuro = document.documentElement.dataset.modo === 'oscuro';
+    var tokens = (oscuro ? t.tokens_oscuros : t.tokens_claros) || t.tokens_claros || {};
     var r = document.documentElement.style;
-    r.setProperty('--azul', t.azul);
-    r.setProperty('--azul-osc', t.azul_osc);
-    r.setProperty('--azul-claro', t.azul_claro);
-    r.setProperty('--super-azul', t.azul_claro);
-    r.setProperty('--oro', t.oro);
-    r.setProperty('--bg', t.bg);
-    r.setProperty('--azul-rgb', t.azul_rgb);
-    r.setProperty('--oro-rgb', t.oro_rgb);
+    if (!Object.keys(tokens).length) {
+      r.setProperty('--azul', t.azul);
+      r.setProperty('--azul-osc', t.azul_osc);
+      r.setProperty('--azul-claro', t.azul_claro);
+      r.setProperty('--super-azul', t.azul_claro);
+      r.setProperty('--oro', t.oro);
+      r.setProperty('--bg', t.bg);
+      r.setProperty('--azul-rgb', t.azul_rgb);
+      r.setProperty('--oro-rgb', t.oro_rgb);
+      if (window.sincronizarColorNavegador) window.sincronizarColorNavegador();
+      return;
+    }
+    Object.keys(tokens).forEach(function (k) { r.setProperty(k, tokens[k]); });
+    if (window.sincronizarColorNavegador) window.sincronizarColorNavegador();
+  }
+  function opcionesTema() {
+    return Array.prototype.slice.call(document.querySelectorAll('#tema-combo-list [role="option"]'));
+  }
+  function resaltarOpcionTema(indice) {
+    var ops = opcionesTema();
+    var b = document.getElementById('tema-combo-btn');
+    if (!ops.length) return;
+    ops.forEach(function (op) { op.classList.remove('resaltado'); });
+    ops[indice].classList.add('resaltado');
+    if (b) b.setAttribute('aria-activedescendant', ops[indice].id);
+    if (ops[indice].scrollIntoView) ops[indice].scrollIntoView({ block: 'nearest' });
   }
   function marcarTemaActivo(clave) {
     document.querySelectorAll('#tema-picker .tema-combo-opt').forEach(function(b){
-      b.classList.toggle('activo', b.getAttribute('data-tema') === clave);
+      var activo = b.getAttribute('data-tema') === clave;
+      b.classList.toggle('activo', activo);
+      b.setAttribute('aria-selected', activo ? 'true' : 'false');
     });
     var t = TEMAS_APP[clave];
     var val = document.getElementById('tema-combo-valor');
@@ -544,25 +661,80 @@
                       '<span class="tema-nombre">' + t.nombre + '</span>';
     }
   }
-  function toggleTemaCombo() {
+  function abrirTemaCombo(indice) {
     var c = document.getElementById('tema-picker');
     if (!c) return;
-    var abrir = !c.classList.contains('abierto');
-    c.classList.toggle('abierto', abrir);
+    c.classList.add('abierto');
     var b = document.getElementById('tema-combo-btn');
-    if (b) b.setAttribute('aria-expanded', abrir ? 'true' : 'false');
+    if (b) b.setAttribute('aria-expanded', 'true');
+    var ops = opcionesTema();
+    if (!ops.length) return;
+    var i = (typeof indice === 'number') ? indice : -1;
+    if (i < 0) {
+      i = ops.findIndex(function (op) { return op.getAttribute('aria-selected') === 'true'; });
+    }
+    resaltarOpcionTema(i < 0 ? 0 : i);
   }
   function cerrarTemaCombo() {
     var c = document.getElementById('tema-picker');
     if (!c) return;
     c.classList.remove('abierto');
     var b = document.getElementById('tema-combo-btn');
-    if (b) b.setAttribute('aria-expanded', 'false');
+    if (b) {
+      b.setAttribute('aria-expanded', 'false');
+      b.removeAttribute('aria-activedescendant');
+    }
+    opcionesTema().forEach(function (op) { op.classList.remove('resaltado'); });
+  }
+  function toggleTemaCombo() {
+    var c = document.getElementById('tema-picker');
+    if (!c) return;
+    if (c.classList.contains('abierto')) cerrarTemaCombo();
+    else abrirTemaCombo();
   }
   document.addEventListener('click', function(e){
     if (!e.target.closest('#tema-picker')) cerrarTemaCombo();
   });
-  document.addEventListener('keydown', function(e){ if (e.key === 'Escape') cerrarTemaCombo(); });
+  document.addEventListener('keydown', function(e){
+    if (e.key !== 'Escape') return;
+    var c = document.getElementById('tema-picker');
+    if (c && c.classList.contains('abierto')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      cerrarTemaCombo();
+      var boton = document.getElementById('tema-combo-btn');
+      if (boton) boton.focus();
+    }
+  }, true);
+  (function () {
+    var b = document.getElementById('tema-combo-btn');
+    if (!b) return;
+    b.addEventListener('keydown', function (e) {
+      var c = document.getElementById('tema-picker');
+      var abierto = c && c.classList.contains('abierto');
+      var ops = opcionesTema();
+      var actual = ops.findIndex(function (op) { return op.classList.contains('resaltado'); });
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End') {
+        e.preventDefault();
+        if (!ops.length) return;
+        if (!abierto) {
+          abrirTemaCombo(e.key === 'End' ? ops.length - 1 : 0);
+          return;
+        }
+        var siguiente;
+        if (e.key === 'Home') siguiente = 0;
+        else if (e.key === 'End') siguiente = ops.length - 1;
+        else if (e.key === 'ArrowDown') siguiente = (actual + 1) % ops.length;
+        else siguiente = (actual - 1 + ops.length) % ops.length;
+        resaltarOpcionTema(siguiente);
+      } else if (abierto && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        var id = b.getAttribute('aria-activedescendant');
+        var op = id ? document.getElementById(id) : null;
+        if (op) elegirTema(op.getAttribute('data-tema'), op);
+      }
+    });
+  })();
 
   var csrfValor = (function () {
     var m = document.querySelector('meta[name="csrf-token"]');
@@ -579,6 +751,8 @@
 
   function elegirTema(clave, btn) {
     cerrarTemaCombo();
+    var comboBtn = document.getElementById('tema-combo-btn');
+    if (comboBtn) comboBtn.focus();
     aplicarTemaVisual(clave);
     marcarTemaActivo(clave);
     var fd = new FormData();
@@ -648,11 +822,10 @@
     document.getElementById('adic-ampliacion').checked = false;
     document.getElementById('adic-monto').value = '';
     document.getElementById('adic-campo-monto').style.display = 'none';
-    document.getElementById('modalAdicional').classList.add('open');
-    document.getElementById('adic-dias').focus();
+    window.abrirDialogo(document.getElementById('modalAdicional'), '#adic-dias');
   }
   function cerrarModalAdicional() {
-    document.getElementById('modalAdicional').classList.remove('open');
+    window.cerrarDialogo(document.getElementById('modalAdicional'));
   }
   function toggleMontoAdicModal() {
     var chk = document.getElementById('adic-ampliacion').checked;
@@ -666,7 +839,7 @@
     if (amp) {
       monto = parseFloat(document.getElementById('adic-monto').value.replace(/,/g, '')) || 0;
     }
-    if (!dias && !resol) { alert('Ingrese los días de ampliación o el número de resolución.'); return; }
+    if (!dias && !resol) { mostrarToast('error', 'Ingrese los días de ampliación o el número de resolución.'); return; }
     adicionalesData.push({ dias_ampliacion: dias, n_resolucion_adicional: resol, ampliacion_presupuestal: amp, monto_ampliacion: monto });
     document.getElementById('adicionales_json').value = JSON.stringify(adicionalesData);
     renderAdicionales();
@@ -698,7 +871,10 @@
     var diasInput = parseInt(document.getElementById('dias_ejecucion').value, 10) || 0;
     if (totalDiasAdic > 0) {
       badge.style.display = '';
-      document.getElementById('dias-total-val').textContent = diasInput + totalDiasAdic;
+      var totalDias = diasInput + totalDiasAdic;
+      document.getElementById('dias-total-val').textContent = totalDias;
+      document.getElementById('dias-total-label').textContent =
+        totalDias === 1 ? 'día' : 'días';
     } else {
       badge.style.display = 'none';
     }
@@ -713,7 +889,9 @@
         fd.setDate(fd.getDate() + ejec + acumDias);
         nf = fmtFecha(fd);
       }
-      var diasPill = ad.dias_ampliacion ? '<span class="adic-pill">' + ad.dias_ampliacion + ' días</span>' : '';
+      var diasPill = ad.dias_ampliacion
+        ? '<span class="adic-pill">' + ad.dias_ampliacion
+          + (ad.dias_ampliacion === 1 ? ' día' : ' días') + '</span>' : '';
       var resPill = ad.n_resolucion_adicional ? '<span class="adic-pill">' + ad.n_resolucion_adicional + '</span>' : '';
       var montoPill = ad.ampliacion_presupuestal ? '<span class="adic-pill adic-pill-pim">PIM: S/ ' + (ad.monto_ampliacion || 0).toLocaleString('en-US', {minimumFractionDigits:2}) + '</span>' : '';
       d.innerHTML =
@@ -829,18 +1007,17 @@
   function abrirModalClasif() {
     document.getElementById('clasi-nombre').value = '';
     document.getElementById('clasi-codigo').value = '';
-    document.getElementById('modalClasif').classList.add('open');
-    document.getElementById('clasi-nombre').focus();
+    window.abrirDialogo(document.getElementById('modalClasif'), '#clasi-nombre');
   }
   function cerrarModalClasif() {
-    document.getElementById('modalClasif').classList.remove('open');
+    window.cerrarDialogo(document.getElementById('modalClasif'));
   }
   function guardarClasif() {
     var nombre = document.getElementById('clasi-nombre').value.trim().toUpperCase();
     var codigo = document.getElementById('clasi-codigo').value.trim().toUpperCase();
     var componente = document.getElementById('clasi-componente').value;
     if (!nombre || !codigo) {
-      alert('Ingrese el nombre y código del clasificador.');
+      mostrarToast('error', 'Ingrese el nombre y código del clasificador.');
       return;
     }
     var items = document.querySelectorAll('.extra-clasif');

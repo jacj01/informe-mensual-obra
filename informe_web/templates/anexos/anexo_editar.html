@@ -7,7 +7,7 @@
 <div class="card">
   <div class="card-head between">
     <a class="btn btn-outline" href="{{ url_for('anexos', mes=mes, anio=anio) }}"><i class="bi bi-arrow-left"></i> Anexos</a>
-    <a class="btn btn-primary" href="{{ url_for('imprimir_anexo', cod=ax.codigo, mes=mes, anio=anio) }}" target="_blank"><i class="bi bi-printer"></i> Ver impresión</a>
+    <a class="btn btn-primary" href="{{ url_for('imprimir_anexo', cod=ax.codigo, mes=mes, anio=anio) }}" target="_blank" rel="noopener noreferrer"><i class="bi bi-printer"></i> Ver impresión</a>
   </div>
   <div style="padding:4px 20px 16px">
     <p style="margin:0;color:var(--texto2);font-size:.9rem;line-height:1.5">

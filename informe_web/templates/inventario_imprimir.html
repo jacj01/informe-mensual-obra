@@ -7,7 +7,7 @@
 <meta name="description" content="Informe de inventario imprimible de almacén de obra: inventario completo por material del período. Stock mínimo, stock máximo, reabastecimiento, ajustes y saldo final. Clasificado por rubro con códigos SIAF. Imprimir con firma del administrador de almacén y totales por categoría.">
 <title>Informe de Inventario - {{ MESES[mes-1] }} {{ anio }}</title>
 <link rel="icon" href="{{ url_for('static', filename='img/Logo.png') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/print.css', v=16) }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/print.css', v=30) }}">
 {{ tema_css|safe }}
 <style>
   .fila-total td { font-size: 8.5pt; padding: 5px 5px; }
@@ -42,12 +42,13 @@
     </div>
     <div class="enc-der">
       <div class="periodo">{{ MESES[mes-1] }} {{ anio }}</div>
+      <div class="num-doc" style="margin-top:6px">INVENTARIO</div>
     </div>
   </div>
   <div class="info-grid">
     <div class="info-item info-ancho"><span class="info-label">Proyecto</span><span class="info-val">{{ p.nombre or '' }}</span></div>
     <div class="info-item"><span class="info-label">Código Único</span><span class="info-val">{{ p.cui or '' }}</span></div>
-    <div class="info-item"><span class="info-label">Responsable Almacen</span><span class="info-val">{{ p.responsable_almacen or '' }}</span></div>
+    <div class="info-item"><span class="info-label">Responsable Almacén</span><span class="info-val">{{ p.responsable_almacen or '' }}</span></div>
   </div>
   <div class="responsables">
     <div class="resp-item"><div class="resp-label">Supervisor de Obra</div><div class="resp-val">{{ p.supervisor or '' }}</div></div>
@@ -125,7 +126,7 @@
     <div class="firma">
       <div class="linea"></div>
       <div class="nombres">{{ p.responsable_almacen or '' }}</div>
-      <div class="cargo">Responsable de Almacen</div>
+      <div class="cargo">Responsable de Almacén</div>
     </div>
   </div>
 </div>

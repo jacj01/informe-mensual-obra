@@ -11,6 +11,8 @@
 # instalador (Inno Setup) segun el tipo de instalacion elegida. Si el archivo
 # no existe o esta mal formado, se asume modo administrador (comportamiento
 # historico del aplicativo).
+import ast
+import logging
 from pathlib import Path
 
 _BASE = Path(__file__).resolve().parent
@@ -23,20 +25,41 @@ _DEFECTO = {
 
 
 def config_red():
-    """Devuelve el dict {MODO, SERVIDOR_URL} vigente (con valores seguros)."""
+    """Devuelve el dict {MODO, SERVIDOR_URL} vigente (con valores seguros).
+
+    El archivo se analiza como literales Python: nunca se ejecuta código.
+    Solo se aceptan asignaciones simples a las claves conocidas; cualquier
+    problema se registra en el log en lugar de pasar inadvertido.
+    """
     cfg = dict(_DEFECTO)
     if _CONFIG.exists():
+        valores = {}
         try:
-            ns = {}
-            exec(compile(_CONFIG.read_text(encoding="utf-8-sig"), str(_CONFIG), "exec"), ns)
-            modo = str(ns.get("MODO", "")).strip().lower()
-            if modo in ("administrador", "cliente"):
-                cfg["MODO"] = modo
-            url = str(ns.get("SERVIDOR_URL", "")).strip().rstrip("/")
-            if url:
-                cfg["SERVIDOR_URL"] = url
-        except Exception:
-            pass  # configuracion invalida: usar valores por defecto
+            arbol = ast.parse(_CONFIG.read_text(encoding="utf-8-sig"),
+                              filename=str(_CONFIG))
+            for nodo in arbol.body:
+                if not isinstance(nodo, ast.Assign) or len(nodo.targets) != 1:
+                    continue
+                dest = nodo.targets[0]
+                if not isinstance(dest, ast.Name) or dest.id not in _DEFECTO:
+                    continue
+                valor = ast.literal_eval(nodo.value)
+                if isinstance(valor, (str, int, float, bool)):
+                    valores[dest.id] = valor
+        except Exception as exc:
+            logging.getLogger("config_red").warning(
+                "No se pudo leer %s; se aplica la configuración por defecto: %s",
+                _CONFIG, exc)
+        modo = str(valores.get("MODO", "")).strip().lower()
+        if modo in ("administrador", "cliente"):
+            cfg["MODO"] = modo
+        elif modo:
+            logging.getLogger("config_red").warning(
+                "Modo desconocido %r en %s; se usa %r.",
+                modo, _CONFIG, _DEFECTO["MODO"])
+        url = str(valores.get("SERVIDOR_URL", "")).strip().rstrip("/")
+        if url:
+            cfg["SERVIDOR_URL"] = url
     return cfg
 
 

@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Anexo N° {{ ax.codigo }} - {{ ax.titulo }} | {{ MESES[mes-1] }} {{ anio }}</title>
   <link rel="icon" href="{{ url_for('static', filename='img/Logo.png') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/print.css', v=16) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/print.css', v=30) }}">
   {{ tema_css|safe }}
   <style>
     @page { size: A4 portrait; margin: 10mm 13mm; }
@@ -94,8 +94,9 @@
         <div class="subtitulo">Anexo N° {{ ax.codigo }} &middot; Directiva N° 017-2023-CG/GMPL</div>
       </div>
       <div class="enc-der">
-        <span class="num-doc">{{ ('N.°&nbsp;' ~ A.n_doc) if A.n_doc else 'N.°&nbsp;______' }}</span>
+        <span class="num-doc">N.°&nbsp;{{ A.n_doc or '______' }}</span>
         <div class="periodo">{{ MESES[mes-1] }} {{ anio }}</div>
+        <div class="num-doc" style="margin-top:6px">ANEXO</div>
         <div>{% if A.fecha %}{{ A.fecha.strftime('%d/%m/%Y') }}{% endif %}</div>
       </div>
     </div>

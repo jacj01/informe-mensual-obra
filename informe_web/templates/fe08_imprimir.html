@@ -7,13 +7,26 @@
 <meta name="description" content="Informe imprimible FE-08 Almacén Valorizado: inventario completo por material del almacén de obra. Stock actualizado, valorizado en moneda local, saldos por insumo e informe de movimientos del período. Imprimir con totales y firma del responsable de almacén.">
 <title>FE-08 Almacén Valorizado - {{ MESES[mes-1] }} {{ anio }}</title>
 <link rel="icon" href="{{ url_for('static', filename='img/Logo.png') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/print.css', v=16) }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/print.css', v=30) }}">
 {{ tema_css|safe }}
 <style>
   table.tabla { margin-top: 4px; }
   .fila-total td { font-size: 8.5pt; padding: 5px 5px; }
   table.tabla td.und-col, table.tabla th.und-col { white-space: nowrap; }
   table.tabla td.num { white-space: nowrap; }
+
+  /* FE-08: las columnas de montos/cantidades se miden por su contenido real y
+     la columna Descripción recibe todo el ancho restante (prioridad). */
+  .hoja table.fe08-tabla { table-layout: fixed; width: 100%; box-sizing: border-box; }
+  .hoja table.fe08-tabla thead th { vertical-align: middle; line-height: 1.15; padding: 3px 3px; }
+  .hoja table.fe08-tabla th,
+  .hoja table.fe08-tabla td { border: 0; border-right: .8px solid #94A3B8; border-bottom: .8px solid #94A3B8; }
+  .hoja table.fe08-tabla thead th { border-right: .6px solid var(--sep-claro); border-bottom: 2px solid var(--sep-claro); }
+  .hoja table.fe08-tabla tfoot td { border-top: 2px solid var(--oro); border-right-color: var(--sep-claro); }
+  .hoja table.fe08-tabla tr > :last-child { border-right: 0; }
+  .hoja table.fe08-tabla tbody tr:last-child > td,
+  .hoja table.fe08-tabla tfoot tr:last-child > td { border-bottom: 0; }
+  .hoja table.fe08-tabla td.desc-col { white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
 </style>
 </head>
 <body>
@@ -36,6 +49,7 @@
     </div>
     <div class="enc-der">
       <div class="periodo">{{ MESES[mes-1] }} {{ anio }}</div>
+      <div class="num-doc" style="margin-top:6px">FE-08</div>
     </div>
   </div>
   <div class="info-grid">
@@ -49,26 +63,26 @@
     <div class="resp-item"><div class="resp-label">Admin. de Obra</div><div class="resp-val">{{ p.asistente or '' }}</div></div>
   </div>
 
-  <table class="tabla">
+  <table class="tabla fe08-tabla">
     <colgroup>
-      <col style="min-width:30px"><col style="min-width:190px"><col style="min-width:28px"><col style="min-width:40px">
-      <col style="min-width:55px"><col style="min-width:48px"><col style="min-width:62px">
-      <col style="min-width:55px"><col style="min-width:62px"><col style="min-width:50px"><col style="min-width:62px">
+      <col style="width:3%"><col style="width:40.5%"><col style="width:3.5%"><col style="width:5%">
+      <col style="width:6.5%"><col style="width:7%"><col style="width:7.5%">
+      <col style="width:6.5%"><col style="width:7.5%"><col style="width:5.5%"><col style="width:7.5%">
     </colgroup>
     <thead>
       <tr>
-        <th>Item</th><th>Descripción</th><th class="und-col">Und</th><th>O/C</th>
-        <th class="num">Cant. Ingreso</th><th class="num">P.U</th>
-        <th class="num">Valor Ingreso</th><th class="num">Cant. Egreso</th>
-        <th class="num">Valor Egreso</th><th class="num">Saldo</th>
-        <th class="num">Valor Saldo</th>
+        <th>Item</th><th class="desc-col">Descripción<br>de materiales</th><th class="und-col">Und.</th><th>O/C</th>
+        <th class="num">Cant.<br>Ingreso</th><th class="num">P. U.</th>
+        <th class="num">Valor<br>Ingreso</th><th class="num">Cant.<br>Egreso</th>
+        <th class="num">Valor<br>Egreso</th><th class="num">Saldo<br>cant.</th>
+        <th class="num">Valor<br>Saldo</th>
       </tr>
     </thead>
     <tbody>
       {% for item in valorizado %}
       <tr>
         <td class="ctr">{{ loop.index }}</td>
-        <td><b>{{ item.descripcion }}</b></td>
+        <td class="desc-col"><b>{{ item.descripcion }}</b></td>
         <td class="ctr und-col">{{ item.und }}</td>
         <td>{{ item.oc }}</td>
         <td class="num">{{ item.cant_in }}</td>
@@ -97,5 +111,74 @@
     </tfoot>
   </table>
 </div>
+<script>
+(function () {
+  "use strict";
+  var tabla = document.querySelector("table.fe08-tabla");
+  if (!tabla) return;
+  var DESC = 1;       // índice de la columna Descripción de materiales
+  var MIN_DESC = 150; // piso en px para que nunca quede estrecha
+  var EXTRA = 8;      // padding + borde de cada celda
+
+  function ajustar() {
+    var cols = Array.prototype.slice.call(tabla.querySelectorAll("colgroup col"));
+    if (!cols.length) return;
+    var disponible = tabla.clientWidth;
+    if (!disponible) return;
+
+    var layoutPrevio = tabla.style.tableLayout;
+    var anchoPrevio = tabla.style.width;
+
+    // Medir el ancho natural de cada columna (números y cabeceras sin partir).
+    cols.forEach(function (c) { c.style.width = "auto"; });
+    tabla.style.tableLayout = "auto";
+    tabla.style.width = "max-content";
+
+    var medidos = [];
+    Array.prototype.forEach.call(tabla.rows, function (fila) {
+      var ci = 0;
+      Array.prototype.forEach.call(fila.cells, function (celda) {
+        if (celda.colSpan > 1) { ci += celda.colSpan; return; }
+        var w = celda.offsetWidth;
+        if (w > 0 && (!medidos[ci] || w > medidos[ci])) medidos[ci] = w;
+        ci++;
+      });
+    });
+
+    tabla.style.tableLayout = layoutPrevio;
+    tabla.style.width = anchoPrevio;
+
+    var anchos = [], ocupado = 0;
+    cols.forEach(function (_, i) {
+      if (i === DESC) { anchos[i] = 0; return; }
+      var w = Math.ceil(medidos[i] || 0) + EXTRA;
+      if (i === 0 || i === 2 || i === 3) w = Math.max(w, 26);
+      anchos[i] = w;
+      ocupado += w;
+    });
+
+    // Si los mínimos no caben, se compactan las columnas cortas; la
+    // descripción conserva siempre el espacio libre restante.
+    var tope = disponible - MIN_DESC;
+    if (ocupado > tope && ocupado > 0) {
+      var factor = tope / ocupado;
+      cols.forEach(function (_, i) {
+        if (i !== DESC) anchos[i] = Math.max(20, Math.floor(anchos[i] * factor));
+      });
+      ocupado = anchos.reduce(function (s, w, i) { return i === DESC ? s : s + w; }, 0);
+    }
+    anchos[DESC] = Math.max(MIN_DESC, disponible - ocupado);
+
+    cols.forEach(function (c, i) { c.style.width = anchos[i] + "px"; });
+    tabla.style.tableLayout = "fixed";
+    tabla.style.width = "100%";
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ajustar);
+  else ajustar();
+  window.addEventListener("load", ajustar);
+  window.addEventListener("beforeprint", ajustar);
+})();
+</script>
 </body>
 </html>

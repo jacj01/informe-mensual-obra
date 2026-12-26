@@ -10,8 +10,11 @@ import socket
 import smtplib
 import struct
 import os
+import re
 import secrets
 import sqlite3
+import subprocess
+import sys
 import threading
 import time
 import uuid
@@ -34,7 +37,7 @@ def _activar_foreign_keys(dbapi_conn, _record):
     cur = dbapi_conn.cursor()
     cur.execute("PRAGMA foreign_keys=ON")
     cur.close()
-from werkzeug.security import generate_password_hash, check_password_hash
+import seguridad
 
 from models import (db, Proyecto, Presupuesto, Gasto, GastoDetalle,
                     CajaChicaRendicion,
@@ -44,13 +47,13 @@ from models import (db, Proyecto, Presupuesto, Gasto, GastoDetalle,
                     PLANES_SUSCRIPCION, sumar_meses, Anexo)
 import version as _app_version
 import temas as _temas
-from exportadores_excel import build_xl_header
+from exportadores_excel import afinar_hoja, build_xl_header
 from helpers import (MESES, COMPONENTES_FE06, get_proyecto, get_suscripcion,
                      suscripcion_vigente, suscripcion_usuario, gastos_mes,
                      total_gastos_mes, kpis,
                      ejecucion_por_mes, ejecucion_por_componente, fe06_rows,
                      fe06_resumen, fe06_sintesis, f05_datos, almacen_items, almacen_diario,
-                     saldo_insumo, almacen_valorizado, oc_para_material,
+                     saldo_insumo, ultima_salida_insumo, almacen_valorizado, oc_para_material,
                      materiales_sobrantes_acta, almacen_consolidado,
                      caja_chica_filas,
                      meses_con_ejecucion, meses_visibles, ampliacion_presupuestal,
@@ -89,14 +92,17 @@ def migrar_schema():
                 "ALTER TABLE usuario ADD COLUMN debe_cambiar_clave BOOLEAN DEFAULT 0"))
             conn.commit()
         cuentas = conn.execute(text(
-            "SELECT id, clave FROM usuario "
+            "SELECT id, clave, rol, usuario FROM usuario "
             "WHERE COALESCE(debe_cambiar_clave,0) = 0")).fetchall()
-        for fid, fclave in cuentas:
-            if not fclave:
+        for fid, fclave, frol, fusr in cuentas:
+            if not fclave or frol == "Super Usuario" or fusr == "super":
                 continue
+            # Solo la clave histórica de 'admin' exige cambio en bases
+            # migradas. La del Super Usuario se entrega ya protegida con
+            # Argon2id + pepper y no fuerza cambio: se modifica desde el
+            # aplicativo una vez ingresado.
             try:
-                if check_password_hash(fclave, "admin") \
-                        or check_password_hash(fclave, "1989@#John"):
+                if seguridad.verificar_clave(fclave, "admin"):
                     conn.execute(text(
                         "UPDATE usuario SET debe_cambiar_clave = 1 WHERE id = :i"),
                         {"i": fid})
@@ -306,7 +312,7 @@ def migrar_schema():
                 "INSERT INTO usuario (usuario, clave, nombres, rol, activo, "
                 "debe_cambiar_clave) "
                 "VALUES ('admin', :clave, 'Administrador', 'Administrador', 1, 1)"),
-                {"clave": generate_password_hash("admin")})
+                {"clave": seguridad.hash_clave("admin")})
             conn.commit()
 
         # Permisos por usuario (claves de secciones autorizadas, formato JSON).
@@ -420,20 +426,42 @@ def migrar_suscripcion():
         existe_nombre = conn.execute(text(
             "SELECT COUNT(*) FROM usuario WHERE usuario = 'super'")).scalar()
         if scount == 0 and existe_nombre == 0:
+            # El texto claro de la clave inicial NO está en el código: solo su
+            # hash Argon2id con pepper privado de 512 caracteres, entregado en
+            # instance/super_hash.txt. Si no existe ese archivo (instalación
+            # nueva sin secretos privados), se mantiene el respaldo de clave
+            # aleatoria con SUPER_CLAVE.
+            hash_inicial = seguridad.hash_super_privado()
+            aviso_clave = None
+            if hash_inicial:
+                clave_hash = hash_inicial
+            else:
+                aviso_clave = (os.environ.get("SUPER_CLAVE") or "").strip() or \
+                    secrets.token_urlsafe(18)
+                clave_hash = seguridad.hash_clave(aviso_clave)
             conn.execute(text(
                 "INSERT INTO usuario (usuario, clave, nombres, rol, activo, "
                 "permisos, debe_cambiar_clave) "
-                "VALUES ('super', :clave, 'Cuenta Principal', 'Super Usuario', 1, "
-                ":permisos, 1)"),
-                {"clave": generate_password_hash("1989@#John"),
+                "VALUES ('super', :clave, 'Super Usuario', 'Super Usuario', 1, "
+                ":permisos, 0)"),
+                {"clave": clave_hash,
                  "permisos": json.dumps([c for c, _ in PERMISOS_SECCIONES])})
             conn.commit()
-        # El nombre mostrado de la cuenta principal no debe revelar el rol.
-        conn.execute(text(
-            "UPDATE usuario SET nombres = 'Cuenta Principal' "
-            "WHERE rol = 'Super Usuario' AND usuario = 'super' "
-            "AND nombres IN ('Super Usuario', 'Cuenta Principal')"))
-        conn.commit()
+            if aviso_clave:
+                ruta_clave = os.path.join(
+                    os.path.dirname(os.path.abspath(__file__)), "instance",
+                    "super_clave_inicial.txt")
+                try:
+                    os.makedirs(os.path.dirname(ruta_clave), exist_ok=True)
+                    with open(ruta_clave, "w", encoding="utf-8") as fh:
+                        fh.write("Usuario: super\nClave inicial: %s\n\n"
+                                 "Cámbiela desde el aplicativo.\n" % aviso_clave)
+                    os.chmod(ruta_clave, 0o600)
+                except Exception:
+                    pass
+                logging.getLogger("app").warning(
+                    "Cuenta 'super' creada con clave aleatoria. "
+                    "Consúltela en %s.", ruta_clave)
         # Licencia propia por Administrador: si susc_activa es NULL el
         # Administrador hereda la licencia global; False = sin licencia.
         ucols = [r[1] for r in conn.execute(text("PRAGMA table_info(usuario)"))]
@@ -442,6 +470,9 @@ def migrar_suscripcion():
             conn.execute(text("ALTER TABLE usuario ADD COLUMN susc_inicio DATE"))
             conn.execute(text("ALTER TABLE usuario ADD COLUMN susc_fin DATE"))
             conn.execute(text("ALTER TABLE usuario ADD COLUMN susc_activa BOOLEAN"))
+            conn.commit()
+        if "uuid_equipo" not in ucols:
+            conn.execute(text("ALTER TABLE usuario ADD COLUMN uuid_equipo VARCHAR(40) DEFAULT ''"))
             conn.commit()
         # Tabla de códigos de licencia emitidos (Super Usuario -> cliente).
         conn.execute(text(
@@ -463,6 +494,16 @@ def migrar_suscripcion():
             conn.execute(text(
                 "ALTER TABLE licencias_usadas ADD COLUMN maquina VARCHAR(80)"))
             conn.commit()
+        # Licencias atadas al UUID del computador: columna nueva en ambas
+        # tablas. Idempotente, igual que el resto de migraciones.
+        for tabla in ("licencias_emitidas", "licencias_usadas"):
+            cols = [r[1] for r in conn.execute(
+                text(f"PRAGMA table_info({tabla})"))]
+            if cols and "uuid_equipo" not in cols:
+                conn.execute(text(
+                    f'ALTER TABLE {tabla} ADD COLUMN uuid_equipo '
+                    'VARCHAR(40) DEFAULT ""'))
+                conn.commit()
 
 
 def _migrar_a_multidb():
@@ -743,7 +784,7 @@ def create_app():
         if request.endpoint in ("forzar_clave", "logout", "static", "robots"):
             return None
         if request.method == "POST":
-            return ("Debe cambiar su contrasena antes de continuar.", 403)
+            return ("Debe cambiar su contraseña antes de continuar.", 403)
         return redirect(url_for("forzar_clave"))
 
     registrar_rutas(app)
@@ -931,6 +972,7 @@ def _enviar_reporte_bug(datos, imagenes):
     cuerpo.append("Se ha reportado un error en el aplicativo Informe Mensual "
                   "de Obra.\n")
     cuerpo.append("NOMBRE COMPLETO: %s" % (datos.get("nombre") or "-"))
+    cuerpo.append("CORREO ELECTRÓNICO: %s" % (datos.get("correo") or "-"))
     cuerpo.append("USUARIO: %s" % (datos.get("usuario") or "-"))
     cuerpo.append("ENTIDAD EJECUTORA: %s" % (datos.get("entidad") or "-"))
     cuerpo.append("META: %s" % (datos.get("meta") or "-"))
@@ -1021,8 +1063,47 @@ def es_super_usuario():
 # invalida la integridad (HMAC-SHA256), por lo que la licencia no puede
 # alterarse sin conocer la clave del emisor.
 # ----------------------------------------------------------------------------
-LICENCIA_SECRETO = (os.environ.get("LICENCIA_SECRETO")
-                    or "informe-mensual-obra::licencia::v1::2026")
+def _secreto_portable(nombre_archivo, variable_entorno):
+    """Secreto para archivos cifrados que viajan entre equipos.
+
+    Se toma de la variable de entorno (mismo valor en la central y en los
+    clientes) o de un archivo persistido en ``instance/``. No existe valor por
+    defecto conocido: si no se puede obtener, el aplicativo no arranca. Así una
+    persona con el código fuente no puede emitir licencias válidas.
+    """
+    valor = (os.environ.get(variable_entorno) or "").strip()
+    if valor:
+        return valor
+    ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                        "instance", nombre_archivo)
+    try:
+        os.makedirs(os.path.dirname(ruta), exist_ok=True)
+        if not os.path.exists(ruta):
+            with open(ruta, "x", encoding="utf-8") as fh:
+                fh.write(secrets.token_hex(32))
+        with open(ruta, "r", encoding="utf-8") as fh:
+            valor = fh.read().strip()
+        if len(valor) >= 32:
+            try:
+                os.chmod(ruta, 0o600)
+            except Exception:
+                pass
+            return valor
+    except FileExistsError:
+        with open(ruta, "r", encoding="utf-8") as fh:
+            valor = fh.read().strip()
+        if valor:
+            return valor
+    except Exception:
+        pass
+    raise RuntimeError(
+        "No se pudo obtener %s. Defina esa variable de entorno con el mismo "
+        "valor en la central y en los clientes, o permita crear instance/%s."
+        % (variable_entorno, nombre_archivo))
+
+
+LICENCIA_SECRETO = _secreto_portable("licencia_secreto.key", "LICENCIA_SECRETO")
+USUARIOS_SECRETO = _secreto_portable("usuarios_secreto.key", "USUARIOS_SECRETO")
 LICENCIA_EMISOR = "Informe Mensual de Obra"
 _MAGICO_LICENCIA = b"IML1:"
 
@@ -1030,6 +1111,11 @@ _MAGICO_LICENCIA = b"IML1:"
 def _clave_licencia():
     """Clave de cifrado derivada de la semilla mediante SHA-256 (32 bytes)."""
     return hashlib.sha256(LICENCIA_SECRETO.encode("utf-8")).digest()
+
+
+def _clave_usuarios():
+    """Clave independiente para el respaldo portable de usuarios."""
+    return hashlib.sha256(USUARIOS_SECRETO.encode("utf-8")).digest()
 
 
 def _keystream(clave, nonce, largo):
@@ -1043,10 +1129,8 @@ def _keystream(clave, nonce, largo):
     return bytes(out[:largo])
 
 
-def cifrar_licencia(contenido):
-    """Cifra bytes con XOR(keystream SHA-256) y sella con HMAC-SHA256.
-    Devuelve bytes con prefijo 'IML1:' (contenido no legible)."""
-    clave = _clave_licencia()
+def _cifrar_con_clave(contenido, clave):
+    """Cifra bytes con XOR(keystream SHA-256) y sella con HMAC-SHA256."""
     nonce = secrets.token_bytes(16)
     ks = _keystream(clave, nonce, len(contenido))
     cifrado = bytes(a ^ b for a, b in zip(contenido, ks))
@@ -1054,9 +1138,8 @@ def cifrar_licencia(contenido):
     return _MAGICO_LICENCIA + base64.urlsafe_b64encode(nonce + cifrado + tag)
 
 
-def descifrar_licencia(blob):
-    """Devuelve el dict de la licencia o None si el archivo es inválido,
-    está alterado o no fue generado por el emisor (integridad HMAC)."""
+def _descifrar_con_clave(blob, clave):
+    """Devuelve el dict firmado o None si el archivo está alterado/incompleto."""
     try:
         if not isinstance(blob, (bytes, bytearray)) or not blob.startswith(_MAGICO_LICENCIA):
             return None
@@ -1064,7 +1147,6 @@ def descifrar_licencia(blob):
         nonce = datos[:16]
         tag = datos[-32:]
         cifrado = datos[16:-32]
-        clave = _clave_licencia()
         esperado = hmac.new(clave, nonce + cifrado, hashlib.sha256).digest()
         if not hmac.compare_digest(esperado, tag):
             return None
@@ -1076,37 +1158,103 @@ def descifrar_licencia(blob):
         return None
 
 
+def cifrar_licencia(contenido):
+    """Devuelve la licencia cifrada con la clave privada del emisor."""
+    return _cifrar_con_clave(contenido, _clave_licencia())
+
+
+def descifrar_licencia(blob):
+    """Devuelve el dict de la licencia o None si el archivo es inválido,
+    está alterado o no fue generado por el emisor (integridad HMAC)."""
+    return _descifrar_con_clave(blob, _clave_licencia())
+
+
 # ----------------------------------------------------------------------------
 # Usuarios portables (respaldo cifrado de cuentas para gestión centralizada)
 # ----------------------------------------------------------------------------
-# Se usa el mismo cifrado de licencia (clave fija LICENCIA_SECRETO), que sí es
-# portable entre máquinas, a diferencia de _cifrar_datos (XOR por hostname).
-_ARCHIVO_USUARIOS = "usuarios_cifrados.lic"  # en la raíz del repositorio
+# Se usa el mismo esquema de cifrado que las licencias, pero con una clave
+# independiente (USUARIOS_SECRETO), portable entre máquinas a diferencia de
+# _cifrar_datos (XOR por hostname). La copia local vive en instance/, nunca en
+# la raíz del repositorio, para que no pueda subirse a control de versiones.
+_ARCHIVO_USUARIOS = "usuarios_cifrados.lic"
+
+
+def _leer_bd_tenant_b64(admin_id):
+    """Lee de forma segura una copia consistente de la BD del administrador en base64."""
+    ruta = tenant_path(admin_id)
+    if not ruta or not os.path.exists(ruta):
+        return ""
+    tmp_path = ruta + ".exp_tmp"
+    try:
+        src = sqlite3.connect(ruta)
+        dst = sqlite3.connect(tmp_path)
+        try:
+            with dst:
+                src.backup(dst)
+        finally:
+            dst.close()
+            src.close()
+        with open(tmp_path, "rb") as fh:
+            raw = fh.read()
+        return base64.b64encode(raw).decode("ascii")
+    except Exception:
+        logging.getLogger("respaldo").warning(
+            "No se pudo exportar copia de BD del administrador %s", admin_id, exc_info=True)
+        return ""
+    finally:
+        if os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except Exception:
+                pass
+
+
+def _guardar_respaldo_soporte(nombre_usuario, raw_db):
+    """Guarda una copia independiente de la BD importada para soporte/recuperación."""
+    if not raw_db or not raw_db.startswith(b"SQLite format 3\x00"):
+        return None
+    carpeta = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "instance", "respaldos_soporte")
+    os.makedirs(carpeta, exist_ok=True)
+    seguro = "".join(c if (c.isalnum() or c in "-_") else "_" for c in (nombre_usuario or "user"))
+    dest = os.path.join(
+        carpeta, f"admin_{seguro}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.db")
+    with open(dest, "wb") as fh:
+        fh.write(raw_db)
+    return dest
 
 
 def _datos_usuarios(admins=None):
-    """Devuelve la lista de dicts con los datos (y licencia) de los
-    Administradores, lista para cifrar. Si no se pasa 'admins', se toman
-    todos los Administradores de la base maestra."""
+    """Devuelve la lista de dicts con los datos, credenciales, UUID, licencia
+    y respaldo de BD de los Administradores, lista para cifrar."""
     ms = _bd.master_session
     lista = admins
     if lista is None:
         lista = (ms.query(Usuario)
-                 .filter(Usuario.rol == "Administrador")
+                 .filter(Usuario.rol != ROL_SUPER)
                  .order_by(Usuario.usuario).all())
+    uuid_actual = obtener_uuid_equipo()
     datos = []
     for a in lista:
         def _f(dt):
             return dt.strftime("%Y-%m-%d") if dt else None
+        u_uuid = normalizar_uuid(getattr(a, "uuid_equipo", "") or "") or (getattr(a, "uuid_equipo", "") or "").strip()
+        if not u_uuid and admins is not None:
+            u_uuid = uuid_actual
         datos.append({
             "usuario": (a.usuario or "").strip(),
             "nombres": (a.nombres or "").strip(),
+            "clave": a.clave or "",
+            "debe_cambiar_clave": bool(getattr(a, "debe_cambiar_clave", False)),
+            "permisos": a.permisos or json.dumps([c for c, _ in PERMISOS_SECCIONES]),
             "rol": a.rol,
             "activo": bool(a.activo),
+            "uuid_equipo": u_uuid,
             "susc_plan": a.susc_plan or "",
             "susc_inicio": _f(a.susc_inicio),
             "susc_fin": _f(a.susc_fin),
             "susc_activa": a.susc_activa,
+            "bd_b64": _leer_bd_tenant_b64(a.id),
         })
     return datos
 
@@ -1120,14 +1268,17 @@ def cifrar_usuarios(admins=None):
         "generado": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "usuarios": _datos_usuarios(admins),
     }
-    return cifrar_licencia(json.dumps(payload).encode("utf-8"))
+    return _cifrar_con_clave(json.dumps(payload).encode("utf-8"),
+                             _clave_usuarios())
 
 
 def descifrar_usuarios(blob):
     """Descifra un archivo de usuarios portable y devuelve su dict, o None si
     es inválido, está alterado o no fue generado por el emisor."""
     try:
-        d = descifrar_licencia(blob)
+        d = _descifrar_con_clave(blob, _clave_usuarios())
+        if not d:
+            d = descifrar_licencia(blob)
         if not d or d.get("tipo") != "usuarios":
             return None
         datos = d.get("usuarios")
@@ -1140,16 +1291,15 @@ def descifrar_usuarios(blob):
 
 def _aplicar_usuarios_importados(datos):
     """Aplica el archivo de usuarios (Administradores) importado a la base
-    maestra: crea como Administradores nuevos los que aún no existen, sin
-    tocar a los que ya están registrados (conservan su licencia/datos).
-
-    Cada administrador creado queda con su base de proyecto vacía y una clave
-    provisional ('admin') que debe cambiar en su primer ingreso; además se
-    registra un movimiento en el historial de suscripción. Devuelve un dict
-    con resumen de lo aplicado."""
+    maestra: crea como Administradores nuevos los que aún no existen (conservando
+    su contraseña, UUID y una BD independiente), y para los ya existentes
+    actualiza su UUID si viene en el archivo y guarda un respaldo independiente
+    en instance/respaldos_soporte/ sin alterar ninguna BD existente."""
     ms = _bd.master_session
     aplicados = 0
+    actualizados = 0
     ya_existian = 0
+    respaldos_bd = 0
 
     def _p(v):
         try:
@@ -1163,20 +1313,40 @@ def _aplicar_usuarios_importados(datos):
         nombre = (item.get("usuario") or "").strip()
         if not nombre:
             continue
+        u_uuid = normalizar_uuid(item.get("uuid_equipo") or "") or (item.get("uuid_equipo") or "").strip()
+        raw_bd = b""
+        if item.get("bd_b64"):
+            try:
+                raw_bd = base64.b64decode(item["bd_b64"].encode("ascii"))
+            except Exception:
+                raw_bd = b""
+        if raw_bd and _guardar_respaldo_soporte(nombre, raw_bd):
+            respaldos_bd += 1
+
         u = ms.query(Usuario).filter(
             Usuario.usuario == nombre).first()
         if u is not None:
-            # No se modifica ningún usuario ya existente.
-            if u.rol == "Administrador":
-                ya_existian += 1
+            if u.rol != ROL_SUPER:
+                cambio = False
+                if u_uuid and (getattr(u, "uuid_equipo", "") or "") != u_uuid:
+                    u.uuid_equipo = u_uuid
+                    cambio = True
+                if cambio:
+                    actualizados += 1
+                else:
+                    ya_existian += 1
             continue
+        clave_imp = (item.get("clave") or "").strip()
+        rol_imp = item.get("rol") if item.get("rol") in ("Administrador", "Usuario") else "Administrador"
         nu = Usuario(
             usuario=nombre,
-            clave=generate_password_hash("admin"),
+            clave=clave_imp if clave_imp else seguridad.hash_clave("admin"),
+            debe_cambiar_clave=bool(item.get("debe_cambiar_clave", False)) if clave_imp else True,
             nombres=(item.get("nombres") or "").strip(),
-            rol="Administrador",
+            rol=rol_imp,
             activo=bool(item.get("activo", True)),
-            permisos=json.dumps([c for c, _ in PERMISOS_SECCIONES]),
+            permisos=item.get("permisos") or json.dumps([c for c, _ in PERMISOS_SECCIONES]),
+            uuid_equipo=u_uuid,
             susc_plan=(item.get("susc_plan") or "").strip() or None,
             susc_inicio=_p(item.get("susc_inicio")),
             susc_fin=_p(item.get("susc_fin")),
@@ -1190,12 +1360,17 @@ def _aplicar_usuarios_importados(datos):
             fecha_inicio=nu.susc_inicio,
             fecha_fin=nu.susc_fin,
             usuario=nombre,
-            nota=("Administrador creado desde importación de usuarios. "
-                  "Clave provisional 'admin' que debe cambiar en su primer "
-                  "ingreso."),
+            nota=("Administrador importado (con credenciales"
+                  + (f", UUID {u_uuid}" if u_uuid else "")
+                  + (", BD independiente" if raw_bd else "") + ")."),
             accion="Importación"))
-        # Base de proyecto vacía, igual que en el alta manual.
+        # Base de proyecto independiente para este usuario.
         try:
+            dest_tenant = tenant_path(nu.id)
+            if raw_bd and raw_bd.startswith(b"SQLite format 3\x00"):
+                os.makedirs(os.path.dirname(dest_tenant), exist_ok=True)
+                with open(dest_tenant, "wb") as fh:
+                    fh.write(raw_bd)
             ensure_tenant(nu.id)
         except Exception:
             logging.getLogger("respaldo").warning(
@@ -1203,56 +1378,15 @@ def _aplicar_usuarios_importados(datos):
                 nombre, exc_info=True)
         aplicados += 1
     ms.commit()
-    return {"aplicados": aplicados, "ya_existian": ya_existian}
+    return {"aplicados": aplicados, "actualizados": actualizados,
+            "ya_existian": ya_existian, "respaldos_bd": respaldos_bd}
 
 
 def _ruta_archivo_usuarios():
-    """Ruta absoluta del archivo cifrado de usuarios en la raíz del repo."""
+    """Ruta absoluta del archivo cifrado de usuarios, dentro de instance/."""
     return os.path.join(
-        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        os.path.dirname(os.path.abspath(__file__)), "instance",
         _ARCHIVO_USUARIOS)
-
-
-def _subir_usuarios_a_github():
-    """Sube el archivo cifrado de usuarios a GitHub (solo commit del archivo,
-    sin disparar release ni workflow). Solamente tiene sentido en la máquina
-    central (donde git/gh ya están autenticados y origin apunta al repo).
-    Devuelve (ok, mensaje)."""
-    import subprocess
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    ruta = _ruta_archivo_usuarios()
-    archivo = _ARCHIVO_USUARIOS
-    if not os.path.exists(ruta):
-        return (False, "No existe el archivo cifrado de usuarios.")
-    env = dict(os.environ)
-    try:
-        # Solo el archivo de usuarios (jamás add -A: no mezclar con releases).
-        res = subprocess.run(
-            ["git", "-C", root, "add", "--", archivo],
-            check=True, capture_output=True, text=True,
-            creationflags=0x08000000)
-        # Si no hay cambios que subir, no hace falta nada más.
-        st = subprocess.run(
-            ["git", "-C", root, "status", "--porcelain", "--", archivo],
-            check=True, capture_output=True, text=True,
-            creationflags=0x08000000)
-        if not st.stdout.strip():
-            return (True, "Sin cambios en el archivo de usuarios.")
-        msj = "Respaldo cifrado de usuarios [%s]" % datetime.now().strftime(
-            "%Y-%m-%d %H:%M")
-        subprocess.run(
-            ["git", "-C", root, "commit", "-m", msj, "--", archivo],
-            check=True, capture_output=True, text=True,
-            creationflags=0x08000000)
-        push = subprocess.run(
-            ["git", "-C", root, "push", "origin", "master"],
-            capture_output=True, text=True, creationflags=0x08000000)
-        if push.returncode != 0:
-            return (False, "push falló: %s" %
-                    (push.stderr or push.stdout or "").strip()[:200])
-        return (True, "Archivo de usuarios subido a GitHub.")
-    except Exception as e:
-        return (False, "Error al subir: %s" % str(e)[:200])
 
 
 def _licencia_valida(d):
@@ -1389,6 +1523,85 @@ def _huella_maquina():
     return hashlib.sha256(base.encode("utf-8")).hexdigest()[:16]
 
 
+# UUID del equipo (identificador SMBIOS de la placa base). Se lee una sola vez
+# por proceso: consultar WMI/ioreg en cada petición sería costoso.
+_UUID_EQUIPO_CACHE = None
+_RE_UUID = re.compile(
+    r"^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$")
+
+
+def normalizar_uuid(valor):
+    """Canonicaliza un UUID a mayúsculas con guiones, o devuelve None."""
+    if not isinstance(valor, str):
+        return None
+    limpio = valor.strip().upper()
+    if _RE_UUID.match(limpio):
+        return limpio
+    compacto = limpio.replace("-", "")
+    if re.fullmatch(r"[0-9A-F]{32}", compacto):
+        return "-".join((compacto[0:8], compacto[8:12], compacto[12:16],
+                         compacto[16:20], compacto[20:32]))
+    return None
+
+
+def obtener_uuid_equipo():
+    """UUID único del computador donde está instalado el aplicativo.
+
+    Windows: Win32_ComputerSystemProduct.UUID (SMBIOS). Linux: product_uuid.
+    macOS: IOPlatformUUID. Si no se puede leer, se deriva un UUID estable de
+    la huella de la máquina para no dejar la licencia sin identificar.
+    """
+    global _UUID_EQUIPO_CACHE
+    if _UUID_EQUIPO_CACHE is not None:
+        return _UUID_EQUIPO_CACHE
+
+    encontrado = ""
+    if os.name == "nt":
+        try:
+            resultado = subprocess.run(
+                ["powershell.exe", "-NoProfile", "-Command",
+                 "(Get-CimInstance -ClassName Win32_ComputerSystemProduct).UUID"],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                text=True, timeout=8,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            for linea in (resultado.stdout or "").splitlines():
+                candidato = normalizar_uuid(linea)
+                if candidato:
+                    encontrado = candidato
+                    break
+        except Exception:
+            encontrado = ""
+    elif os.name == "posix":
+        try:
+            with open("/sys/class/dmi/id/product_uuid", "r",
+                      encoding="utf-8", errors="ignore") as fh:
+                encontrado = normalizar_uuid(fh.read()) or ""
+        except Exception:
+            encontrado = ""
+        if not encontrado and sys.platform == "darwin":
+            try:
+                salida = subprocess.run(
+                    ["ioreg", "-rd1", "-c", "IOPlatformExpertDevice"],
+                    stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                    text=True, timeout=8).stdout or ""
+                for linea in salida.splitlines():
+                    if "IOPlatformUUID" in linea:
+                        encontrado = normalizar_uuid(
+                            linea.split("=", 1)[-1].strip().strip('"')) or ""
+                        if encontrado:
+                            break
+            except Exception:
+                encontrado = ""
+
+    if not encontrado:
+        semilla = hashlib.sha256(
+            ("InformeMensual|" + _huella_maquina()).encode("utf-8")).digest()
+        encontrado = normalizar_uuid(str(uuid.UUID(bytes=semilla[:16]))) or ""
+
+    _UUID_EQUIPO_CACHE = encontrado
+    return encontrado
+
+
 def _int_a_base32(valor, largo):
     """Codifica un entero a 'largo' caracteres del alfabeto (base 24)."""
     out = []
@@ -1424,16 +1637,17 @@ def _formatear_codigo(cadena):
     return "-".join(cadena[i:i + 5] for i in range(0, 25, 5))
 
 
-def generar_codigo_licencia(plan, usuario):
-    """Genera un codigo alfanumerico XXXXX-XXXXX-XXXXX-XXXXX-XXXXX para el plan
-    y usuario (Administrador) indicado.
+def generar_codigo_licencia(plan, usuario, uuid_equipo=None):
+    """Genera un codigo alfanumerico XXXXX-XXXXX-XXXXX-XXXXX-XXXXX para el plan,
+    el usuario (Administrador) y el UUID del computador indicado.
 
     Crea el registro de emision (serie unica) y devuelve el codigo formateado.
-    El codigo solo puede activarlo el usuario titular y solo se activa UNA vez:
-    reutilizarlo (mismo equipo, mismo usuario u otro) queda rechazado.
+    El codigo solo puede activarlo el usuario titular, en el equipo con ese
+    UUID y una sola vez: reintroducirlo siempre queda rechazado.
     """
     if plan not in PLANES_SUSCRIPCION:
         plan = "Mensual"
+    uuid_equipo = normalizar_uuid(uuid_equipo) or ""
     ms = _bd.master_session
     # Serie unica = id del registro de emision. Prefijo provisional para no
     # violar NOT NULL durante el flush (se sobreescribe con el id real).
@@ -1442,6 +1656,7 @@ def generar_codigo_licencia(plan, usuario):
         usuario=(usuario or "").strip(),
         emitida=date.today(),
         usada=False,
+        uuid_equipo=uuid_equipo,
         serie=_PREFIJO_SERIE + "0")
     ms.add(emision)
     ms.flush()
@@ -1467,62 +1682,70 @@ def _validar_codigo(codigo, usuario_actual_):
     """Valida y aplica un codigo alfanumerico a la suscripcion del actor.
 
     Reglas:
-      - El codigo debe ser genuino (firma HMAC correcta) y existir en
-        licencias_emitidas.
-      - Solo puede activarlo el Administrador titular del codigo.
-      - Uso unico estricto: una vez activado, el codigo queda agotado para
-        siempre; reintroducirlo en el mismo u otro equipo/usuario se rechaza.
-    Devuelve dict {plan, fecha_inicio, fecha_fin} o None si es invalido.
+      - Firma HMAC correcta y existencia en licencias_emitidas.
+      - Solo lo activa el Administrador titular.
+      - Solo en el computador cuyo UUID se indicó al emitirlo.
+      - Uso unico estricto: una vez activado queda agotado para siempre.
+    Devuelve {plan, fecha_inicio, fecha_fin} si aplica, o {"error": motivo}.
     """
+    def rechazo(motivo):
+        return {"error": motivo}
+
     if not isinstance(codigo, str):
-        return None
+        return rechazo("Ingrese un código de licencia válido.")
     crudo = codigo.replace(" ", "").replace("-", "").upper()
     if len(crudo) != 25 or any(c not in _ALFABETO_LIC for c in crudo):
-        return None
+        return rechazo("El formato del código no es válido (deben ser 25 caracteres).")
     serie_cod = crudo[0:4]
     plan_char = crudo[4]
     firma = crudo[5:25]
     serie_numero = _base32_a_int(serie_cod, 4)
     if serie_numero is None:
-        return None
+        return rechazo("El formato del código no es válido.")
     plan = _INDICE_PLANES.get(_ALFABETO_LIC.index(plan_char))
     if plan is None or plan not in PLANES_SUSCRIPCION:
-        return None
+        return rechazo("El plan de este código no es válido.")
     ms = _bd.master_session
     emision = ms.query(LicenciaEmitida).filter_by(
         serie=_PREFIJO_SERIE + str(serie_numero)).first()
     if emision is None:
-        return None
-    # Verificar firma con el usuario TIULAR registrado en la emision.
+        return rechazo("El código no corresponde a una licencia emitida.")
+    # Verificar firma con el usuario TITULAR registrado en la emision.
     esperado = _base32_bits(
         _firmar_codigo(serie_numero, emision.plan, emision.usuario), 20)
     if firma != esperado:
-        return None
+        return rechazo("El código de licencia no es válido.")
     # Solo el Administrador titular puede activar el codigo.
     actor = usuario_actual_ if usuario_actual_ is not None else usuario_actual()
     if (not actor or actor.rol != "Administrador"
             or (actor.usuario or "").strip() != emision.usuario):
-        return None
+        return rechazo("El código pertenece a otro usuario Administrador.")
     # Uso único estricto: un código emitido solo se activa UNA vez en total.
-    # Reintroducir un código ya utilizado se rechaza siempre, sin importar si
-    # es el mismo equipo/usuario o uno distinto. El cliente debe comprar o
-    # renovar con un código nuevo.
     if emision.usada:
-        return None
-    huella = _huella_maquina()
+        return rechazo("Este código ya fue utilizado; cada licencia es de un solo uso. Solicite uno nuevo.")
+    # La licencia solo sirve en el equipo para el que fue emitida.
+    uuid_actual = obtener_uuid_equipo()
+    uuid_emision = (emision.uuid_equipo or "").strip().upper()
+    if uuid_emision and uuid_emision != uuid_actual:
+        return rechazo(
+            "Este código está emitido para otro computador (UUID distinto). "
+            "Solicite una licencia vinculada al UUID de este equipo.")
+
     hoy = date.today()
     base = actor.susc_fin if (actor.susc_activa and actor.susc_fin
-                              and actor.susc_fin >= hoy) else hoy
+                               and actor.susc_fin >= hoy) else hoy
     fin = sumar_meses(base, PLANES_SUSCRIPCION[emision.plan])
     actor.susc_plan = emision.plan
     actor.susc_inicio = base
     actor.susc_fin = fin
     actor.susc_activa = True
-    if not emision.usada:
-        emision.usada = True
-        emision.usada_por = actor.usuario
-        emision.maquina = huella
-        emision.fecha_uso = datetime.utcnow()
+    # Códigos antiguos sin UUID se fijan al primer equipo que los activa
+    # (comportamiento heredado); los nuevos ya llegan con UUID de destino.
+    emision.uuid_equipo = uuid_emision or uuid_actual
+    emision.usada = True
+    emision.usada_por = actor.usuario
+    emision.maquina = uuid_actual
+    emision.fecha_uso = datetime.utcnow()
     usados = ms.query(LicenciaUtilizada).filter_by(
         serie=emision.serie).first()
     if usados is None:
@@ -1530,13 +1753,16 @@ def _validar_codigo(codigo, usuario_actual_):
             serie=emision.serie,
             usuario=actor.usuario,
             plan=emision.plan,
-            maquina=huella))
+            maquina=uuid_actual,
+            uuid_equipo=uuid_actual))
     else:
-        usados.maquina = huella
+        usados.maquina = uuid_actual
+        usados.uuid_equipo = uuid_actual
     ms.add(SuscripcionHistorial(
         plan=emision.plan, fecha_inicio=base, fecha_fin=fin,
         usuario=(actor.nombres or actor.usuario) if actor else "",
-        nota="Renovación por código %s" % _formatear_codigo(crudo),
+        nota="Renovación por código %s · UUID %s" % (
+            _formatear_codigo(crudo), uuid_actual),
         accion="Renovación"))
     ms.commit()
     return {"plan": emision.plan, "fecha_inicio": base, "fecha_fin": fin}
@@ -1547,6 +1773,7 @@ _ENDPOINTS_ADMIN = ("usuarios", "usuario_nuevo", "usuario_editar",
 
 # Endpoints de control de la suscripción: solo el Super Usuario.
 _ENDPOINTS_SUPER = ("suscripcion", "suscripcion_renovar", "suscripcion_pausar",
+                    "suscripcion_licencia_eliminar",
                     "suscripcion_exportar_usuarios",
                     "suscripcion_importar_usuarios")
 
@@ -1595,13 +1822,20 @@ def permiso_requerido(ep):
 
 def home_usuario(u):
     """Página inicial tras ingresar: admin -> Dashboard, super -> usuarios,
-    usuario -> su primera sección autorizada."""
+    usuario -> su primera sección autorizada.
+
+    Una cuenta sin base de Administrador enlazada no puede abrir secciones de
+    negocio: la maestra no contiene la tabla 'proyecto'. Se la envía a la
+    página de suscripción en vez de dejar que la petición termine en 500.
+    """
     if not u:
         return url_for("dashboard")
     if u.rol == ROL_SUPER:
         return url_for("usuarios")
     if u.rol == "Administrador":
         return url_for("dashboard")
+    if not session.get("tenant"):
+        return url_for("suscripcion_vencida")
     for clave, _ in PERMISOS_SECCIONES:
         if clave in u.permiso_lista:
             return url_for(clave)
@@ -1753,6 +1987,11 @@ def crear_respaldo(nombre=None, db_path=None):
     if nombre is None:
         nombre = f"informe_{datetime.now().strftime('%Y%m%d_%H%M%S')}.db"
     dest = os.path.join(RESPALDO_DIR, nombre)
+    if os.path.exists(dest):
+        try:
+            os.remove(dest)
+        except Exception:
+            pass
     src = sqlite3.connect(db_path or ruta_db())
     dst = sqlite3.connect(dest)
     try:
@@ -2142,10 +2381,11 @@ def registrar_rutas(app):
     @app.route("/robots.txt")
     def robots():
         base = request.url_root.rstrip("/")
+        # Backoffice privado: se bloquea toda indexación. No se anuncia
+        # sitemap.xml porque las URLs internas no son públicas.
         txt = ("User-agent: *\n"
                "Allow: /static/\n"
-               "Disallow: /\n"
-               f"Sitemap: {base}/sitemap.xml\n")
+               "Disallow: /\n")
         return txt, 200, {"Content-Type": "text/plain; charset=utf-8"}
 
     @app.route("/api/version")
@@ -2288,7 +2528,7 @@ def registrar_rutas(app):
             # CN-008: no instalar versiones iguales o inferiores a la local.
             if _vt(tag) <= _vt(local_v):
                 return jsonify({"ok": False,
-                                "error": "No hay una version mas reciente disponible."}), 400
+                                "error": "No hay una versión más reciente disponible."}), 400
 
             # Descargar ZIP: intentar gh primero, luego REST API directa
             tmp_dir = tempfile.mkdtemp(prefix="informe_upd_")
@@ -2381,16 +2621,24 @@ def registrar_rutas(app):
                              "Espere unos minutos e intente de nuevo."}), 429
 
         nombre = request.form.get("nombre", "").strip()
+        correo = request.form.get("correo", "").strip()
         usuario = request.form.get("usuario", "").strip()
         entidad = request.form.get("entidad", "").strip()
         meta = request.form.get("meta", "").strip()
         asunto = request.form.get("asunto", "").strip()
         detalle = request.form.get("detalle", "").strip()
 
+        if not correo:
+            return jsonify({"ok": False, "error": "El correo electrónico es obligatorio."}), 400
+        if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", correo):
+            return jsonify({"ok": False, "error": "Ingrese un correo electrónico válido."}), 400
         if not asunto:
             return jsonify({"ok": False, "error": "El asunto es obligatorio."}), 400
         if not detalle:
             return jsonify({"ok": False, "error": "El detalle del error es obligatorio."}), 400
+        if len(correo) > 150:
+            return jsonify({"ok": False,
+                            "error": "El correo no puede exceder 150 caracteres."}), 400
         if len(nombre) > 120 or len(usuario) > 120 or len(entidad) > 120:
             return jsonify({"ok": False,
                             "error": "Los campos no pueden exceder 120 caracteres."}), 400
@@ -2421,6 +2669,7 @@ def registrar_rutas(app):
 
         datos = {
             "nombre": nombre,
+            "correo": correo,
             "usuario": usuario,
             "entidad": entidad,
             "meta": meta,
@@ -2477,13 +2726,13 @@ def registrar_rutas(app):
         Corre en un hilo de fondo que reporta avance a /api/actualizar-publicar/progreso.
         SOLO el Super Usuario."""
         if not es_super_usuario():
-            return jsonify({"error": "No autorizado: se requiere Super Usuario"}), 403
+            return jsonify({"error": "No autorizado: se requiere cuenta de gestión"}), 403
         import re
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         payload = request.get_json(silent=True) or {}
         ver = (payload.get("version") or "").strip()
         if not re.match(r"^\d+\.\d+\.\d+$", ver):
-            return jsonify({"ok": False, "error": "version invalida; use formato X.Y.Z"}), 400
+            return jsonify({"ok": False, "error": "versión inválida; use el formato X.Y.Z"}), 400
         estado = os.path.join(root, "publicar.estado")
         # Si ya hay una publicacion en curso (no antigua), no duplicar.
         if os.path.exists(estado):
@@ -2525,25 +2774,11 @@ def registrar_rutas(app):
 
     @app.route("/sitemap.xml")
     def sitemap():
-        base = request.url_root.rstrip("/")
-        urls = [
-            ("/login", "0.1", "monthly"),
-            ("/forzar-clave", "0.1", "monthly"),
-            ("/suscripcion/vencida", "0.1", "monthly"),
-        ]
-        today = date.today().isoformat()
-        items = "".join(
-            f"  <url>\n"
-            f"    <loc>{base}{u}</loc>\n"
-            f"    <lastmod>{today}</lastmod>\n"
-            f"    <changefreq>{cf}</changefreq>\n"
-            f"    <priority>{p}</priority>\n"
-            f"  </url>\n"
-            for u, p, cf in urls
-        )
+        # Backoffice privado (todas las vistas tienen noindex, nofollow):
+        # no se incluyen URLs no indexables para evitar contradicciones SEO.
         xml = ('<?xml version="1.0" encoding="UTF-8"?>\n'
                '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-               f"{items}</urlset>\n")
+               '</urlset>\n')
         return Response(xml, mimetype="application/xml")
 
     @app.context_processor
@@ -2555,35 +2790,50 @@ def registrar_rutas(app):
             active = "cabecera"
         elif ep in ("ordenes", "orden_nuevo", "orden_editar", "orden_devengar",
                     "orden_material_nuevo", "orden_material_editar",
-                    "orden_material_eliminar", "orden_eliminar"):
+                    "orden_material_eliminar", "orden_eliminar",
+                    "ordenes_imprimir"):
             active = "ordenes"
         elif ep in ("gastos", "gasto_nuevo", "gasto_editar",
                     "gasto_detalle_nuevo", "gasto_detalle_editar",
                     "gasto_detalle_eliminar", "gasto_eliminar"):
             active = "gastos"
-        elif ep in ("formatos", "formatos_actividades"):
+        elif ep in ("formatos", "formatos_actividades", "imprimir_panel",
+                    "panel_excel", "imprimir_fe05", "fe05_excel",
+                    "imprimir_fe06", "fe06_excel", "imprimir_manifiesto",
+                    "manifiesto_excel"):
             active = "formatos"
         elif ep in ("almacen", "almacen_nuevo", "almacen_editar",
-                    "almacen_eliminar", "almacen_oc", "almacen_agregar_oc"):
+                    "almacen_eliminar", "almacen_oc", "almacen_agregar_oc",
+                    "kardex", "imprimir_kardex", "inventario",
+                    "imprimir_inventario", "imprimir_fe07", "imprimir_fe08",
+                    "acta_entrega", "acta_entrega_form", "acta_entrega_imprimir"):
             active = "almacen"
         elif ep in ("caja_chica", "caja_chica_nuevo", "caja_chica_editar",
                     "caja_chica_eliminar", "caja_chica_fondo"):
             active = "caja_chica"
-        elif ep in ("tareo", "tareo_guardar", "tareo_imprimir",
-                    "trabajador_nuevo",
+        elif ep in ("tareo", "tareo_guardar", "tareo_imprimir", "tareo_copiar",
+                    "tareo_devengar", "tareo_desdevengar", "planilla_opciones",
+                    "planilla_imprimir", "trabajador_nuevo",
                     "trabajador_editar", "trabajador_eliminar"):
             active = "tareo"
         elif ep in ("liquidacion", "liquidacion_imprimir"):
             active = "liquidacion"
-        elif ep in ("informe_final", "informe_final_imprimir"):
+        elif ep in ("informe_final", "informe_final_imprimir",
+                    "informe_final_guardar_documentos"):
             active = "informe_final"
         elif ep in ("anexos", "imprimir_anexo", "anexo_editar"):
             active = "anexos"
+        elif ep in ("cabecera", "subir_logo", "guardar_tema"):
+            active = "cabecera"
         elif ep == "configuracion":
             active = "configuracion"
-        elif ep in ("usuarios", "usuario_nuevo", "usuario_editar", "usuario_eliminar"):
+        elif ep in ("usuarios", "usuario_nuevo", "usuario_editar",
+                    "usuario_eliminar", "usuario_cambiar_clave"):
             active = "usuarios"
-        elif ep in ("suscripcion", "suscripcion_renovar", "suscripcion_pausar"):
+        elif ep in ("suscripcion", "suscripcion_renovar", "suscripcion_pausar",
+                    "suscripcion_licencia_eliminar", "suscripcion_vencida",
+                    "suscripcion_exportar_usuarios",
+                    "suscripcion_importar_usuarios", "suscripcion_exportar_mis_datos"):
             active = "suscripcion"
         elif ep == "respaldo":
             active = "respaldo"
@@ -2728,7 +2978,7 @@ def registrar_rutas(app):
             return redirect(url_for("login", next=request.path))
         es_super = u.rol == ROL_SUPER
         if ep in ("suscripcion_vencida", "licencia_subir", "licencia_form",
-                  "licencia_generar"):
+                  "licencia_generar", "suscripcion_licencia_eliminar"):
             return None
         # Bloqueo por suscripción vencida o pausada: todos excepto el Super Usuario.
         if not es_super and not suscripcion_vigente(_dueno_suscripcion(u)):
@@ -2745,6 +2995,7 @@ def registrar_rutas(app):
                           "usuario_eliminar", "usuario_cambiar_clave",
                           "forzar_clave", "respaldo", "suscripcion",
                           "suscripcion_renovar", "suscripcion_pausar",
+                          "suscripcion_licencia_eliminar",
                           "suscripcion_exportar_usuarios",
                           "suscripcion_importar_usuarios",
                           "aplicar_actualizacion", "api_actualizacion", "publicar_nueva_version",
@@ -2822,22 +3073,32 @@ def registrar_rutas(app):
                 # Las cuentas de Super Usuario y Administrador viven en la maestra.
                 maestro = (_bd.master_session.query(Usuario)
                            .filter(Usuario.usuario == nombre).first())
-                if maestro and maestro.activo \
-                        and check_password_hash(maestro.clave, clave):
+                coincide = bool(maestro and maestro.activo
+                                and seguridad.verificar_clave(maestro.clave, clave))
+                if coincide and maestro.rol != "Usuario":
                     usr = maestro
                     # El Administrador entra con su propia base de proyecto.
                     if usr.rol == "Administrador":
                         tid = usr.id
                 else:
                     # Los operadores (rol Usuario) viven en la base de su
-                    # Administrador: se busca en cada una de ellas.
+                    # Administrador: se busca en cada una de ellas aunque exista
+                    # una copia antigua/huérfana en la maestra.
+                    en_tenant = False
                     for adm in (_bd.master_session.query(Usuario)
                                 .filter(Usuario.rol == "Administrador").all()):
                         op = _buscar_operador(adm.id, nombre)
-                        if op and op.activo \
-                                and check_password_hash(op.clave, clave):
+                        if not op:
+                            continue
+                        en_tenant = True
+                        if op.activo and seguridad.verificar_clave(op.clave, clave):
                             usr, tid = op, adm.id
                             break
+                    # Operador huérfano en la maestra: se mantiene la sesión sin
+                    # tenant para que no consulte tablas inexistentes; la página
+                    # de suscripción informa la situación sin 500.
+                    if usr is None and coincide and not en_tenant:
+                        usr = maestro
                 if usr:
                     _intentos_login.pop(k, None)
                     if tid:
@@ -2846,10 +3107,19 @@ def registrar_rutas(app):
                     session["usuario_id"] = usr.id
                     session["usuario_nombre"] = usr.nombres or usr.usuario
                     session["usuario_rol"] = usr.rol
-                    # CN-002: obligar al cambio de la contrasena por defecto.
+                    if not tid and usr.rol != ROL_SUPER and not (getattr(usr, "uuid_equipo", "") or "").strip():
+                        uuid_pc = obtener_uuid_equipo()
+                        if uuid_pc:
+                            ms_u = _bd.master_session.get(Usuario, usr.id)
+                            if ms_u:
+                                ms_u.uuid_equipo = uuid_pc
+                                _bd.master_session.commit()
+                    # CN-002: obligar al cambio de la contraseña por defecto
+                    # también en el Super Usuario si todavía la conserva.
                     if getattr(usr, "debe_cambiar_clave", False):
                         session["debe_cambiar_clave"] = True
                         return redirect(url_for("forzar_clave"))
+                    session.pop("debe_cambiar_clave", None)
                     return redirect(home_usuario(usr))
                 error = "Usuario o contraseña incorrectos."
         return render_template("login.html", error=error)
@@ -2911,13 +3181,20 @@ def registrar_rutas(app):
                 error = "No tiene permisos para crear cuentas con ese rol."
             elif rol == "Administrador" and not es_super:
                 error = "No tiene permisos para crear usuarios Administradores."
+            elif rol == "Usuario" and es_super:
+                # Los operadores viven en la base de su Administrador. Crearlos
+                # desde la maestra deja una cuenta sin base de proyecto y al
+                # ingresar se produce un error al consultar 'proyecto'.
+                error = ("Los operadores (rol Usuario) se crean desde la cuenta "
+                         "del Administrador. Seleccione 'Administrador' para "
+                         "una nueva obra o ingrese con esa cuenta.")
             elif Usuario.query.filter(Usuario.usuario == nombre).first():
                 error = f"El usuario '{nombre}' ya existe."
             else:
                 opt_licencia = request.form.get("licencia", "nueva")
                 nu = Usuario(
                     usuario=nombre,
-                    clave=generate_password_hash(clave),
+                    clave=seguridad.hash_clave(clave),
                     nombres=request.form.get("nombres", "").strip(),
                     rol=rol,
                     activo=bool(request.form.get("activo")),
@@ -2939,19 +3216,16 @@ def registrar_rutas(app):
                 if es_super and rol == "Administrador":
                     # Cada Administrador tiene su propia base, que nace vacía.
                     ensure_tenant(nuevo_id)
-                    # Respaldo cifrado portable de usuarios en la raíz del repo
-                    # y subida automática a GitHub (solo commit del archivo,
-                    # sin release). Corre en un hilo para no bloquear el form.
+                    # Respaldo cifrado portable de usuarios en instance/
+                    # (excluido del control de versiones). Ya no se publica en
+                    # GitHub: se entrega al cliente desde Suscripción.
                     try:
                         blob = cifrar_usuarios()
                         with open(_ruta_archivo_usuarios(), "wb") as fh:
                             fh.write(blob)
-                        threading.Thread(
-                            target=_subir_usuarios_a_github,
-                            daemon=True).start()
                     except Exception:
                         logging.getLogger("respaldo").warning(
-                            "No se pudo respaldar/subir usuarios cifrados",
+                            "No se pudo respaldar los usuarios cifrados",
                             exc_info=True)
                     if opt_licencia == "mantener":
                         flash(f"Usuario '{nombre}' creado como Administrador. "
@@ -2966,6 +3240,10 @@ def registrar_rutas(app):
                     flash(f"Usuario '{nombre}' creado.", "success")
                 return redirect(url_for("usuarios"))
         u = Usuario()
+        # El Super Usuario crea obras (Administradores); los operadores se
+        # gestionan dentro de la cuenta de cada Administrador.
+        if es_super:
+            u.rol = "Administrador"
         status = 400 if (es_modal and error) else 200
         return render_template("_usuario_form.html", u=u, es_edicion=False,
                                permisos_opciones=PERMISOS_SECCIONES, error=error,
@@ -3032,7 +3310,9 @@ def registrar_rutas(app):
                         _permisos_guardados(u.rol, request.form))
                     clave = request.form.get("clave", "")
                     if clave:
-                        u.clave = generate_password_hash(clave)
+                        u.clave = seguridad.hash_clave(clave)
+                        if getattr(u, "debe_cambiar_clave", False):
+                            u.debe_cambiar_clave = False
                     S.commit()
                     try:
                         crear_respaldo(
@@ -3101,7 +3381,7 @@ def registrar_rutas(app):
             elif clave != clave2:
                 error = "Las contraseñas no coinciden."
             else:
-                u.clave = generate_password_hash(clave)
+                u.clave = seguridad.hash_clave(clave)
                 # CN-002: al cambiar la clave se desactiva el cambio forzado.
                 if getattr(u, "debe_cambiar_clave", False):
                     u.debe_cambiar_clave = False
@@ -3144,7 +3424,7 @@ def registrar_rutas(app):
                 S = (_bd.master_session if u.rol in ("Administrador", ROL_SUPER)
                      else db.session)
                 usr = S.get(Usuario, u.id)
-                usr.clave = generate_password_hash(clave)
+                usr.clave = seguridad.hash_clave(clave)
                 if getattr(usr, "debe_cambiar_clave", False):
                     usr.debe_cambiar_clave = False
                 S.commit()
@@ -3178,6 +3458,7 @@ def registrar_rutas(app):
                 flash("No puede eliminar el último administrador activo.", "error")
             else:
                 borrado_bd = False
+                nombre_usuario = u.usuario
                 if es_super and u.rol == "Administrador":
                     # Libera el motor y elimina la base propia del Administrador
                     # (con respaldo previo) para no dejar datos huerfanos.
@@ -3190,9 +3471,11 @@ def registrar_rutas(app):
                             db_path=ruta_ten)
                         borrado_bd = True
                     shutil.rmtree(os.path.dirname(ruta_ten), ignore_errors=True)
-                db.session.delete(u)
+                # 'u' proviene de _resolver_usuario y ya está adjunto a S;
+                # borrarlo desde db.session provoca InvalidRequestError.
+                S.delete(u)
                 S.commit()
-                flash(f"Usuario '{u.usuario}' eliminado."
+                flash(f"Usuario '{nombre_usuario}' eliminado."
                       + (" Su base de datos fue respaldada y eliminada."
                          if borrado_bd else ""), "success")
         return redirect(url_for("usuarios"))
@@ -3206,15 +3489,13 @@ def registrar_rutas(app):
                      .order_by(SuscripcionHistorial.fecha_registro.desc())
                      .limit(50).all())
         admins = (_bd.master_session.query(Usuario)
-                  .filter(Usuario.rol == "Administrador", Usuario.activo.is_(True))
+                  .filter(Usuario.rol != ROL_SUPER)
                   .order_by(Usuario.usuario).all())
-        # Días restantes de licencia por usuario (Administrador): usa la
-        # licencia propia del admin; si no la tiene, deriva de la global.
+        # Días restantes de licencia por usuario: usa la
+        # licencia propia del usuario; si no la tiene, deriva de la global.
         hoy = date.today()
         dias_por_admin = []
-        todos = (_bd.master_session.query(Usuario)
-                 .filter(Usuario.rol == "Administrador")
-                 .order_by(Usuario.usuario).all())
+        todos = admins
         for a in todos:
             if a.susc_activa is not None and a.susc_fin:
                 rest = (a.susc_fin - hoy).days
@@ -3233,7 +3514,8 @@ def registrar_rutas(app):
             })
         return render_template("suscripcion.html", s=s, historial=historial,
                                PLANES=PLANES_SUSCRIPCION, admins=admins,
-                               dias_por_admin=dias_por_admin)
+                               dias_por_admin=dias_por_admin,
+                               uuid_local=obtener_uuid_equipo())
 
     @app.route("/suscripcion/renovar", methods=["POST"])
     @super_requerido
@@ -3281,6 +3563,51 @@ def registrar_rutas(app):
                   else "Suscripción reactivada.", "success")
         return redirect(url_for("suscripcion"))
 
+    @app.route("/suscripcion/licencia/eliminar", methods=["POST"])
+    @super_requerido
+    def suscripcion_licencia_eliminar():
+        """Quita la licencia propia del Administrador seleccionado.
+
+        No toca la suscripción global ni al usuario: deja sus campos de
+        licencia en NULL para que pase a heredar la licencia global y pueda
+        recibir una licencia nueva. El código usado anteriormente conserva su
+        registro de uso único estricto.
+        """
+        uid = request.form.get("usuario_id", type=int)
+        ms = _bd.master_session
+        admin = ms.get(Usuario, uid) if uid else None
+        if not admin or admin.rol == ROL_SUPER:
+            flash("Seleccione un usuario válido.", "error")
+            return redirect(url_for("suscripcion"))
+
+        plan_anterior = admin.susc_plan or ""
+        inicio_anterior = admin.susc_inicio
+        fin_anterior = admin.susc_fin
+        tenia_propia = admin.susc_activa is not None
+        admin.susc_plan = None
+        admin.susc_inicio = None
+        admin.susc_fin = None
+        admin.susc_activa = None
+
+        actor = usuario_actual()
+        ms.add(SuscripcionHistorial(
+            plan=plan_anterior,
+            fecha_inicio=inicio_anterior,
+            fecha_fin=fin_anterior,
+            usuario=(actor.nombres or actor.usuario) if actor else "",
+            nota=(f"Licencia propia eliminada para {admin.usuario}. "
+                  "El usuario pasa a heredar la licencia global."),
+            accion="Licencia eliminada"))
+        ms.commit()
+        if tenia_propia:
+            flash(f"Licencia propia de {admin.usuario} eliminada. Ahora puede "
+                  "generar y aplicar una licencia nueva para ese usuario.",
+                  "success")
+        else:
+            flash(f"{admin.usuario} no tenía licencia propia: usaba la licencia "
+                  "global. No hubo cambios.", "success")
+        return redirect(url_for("suscripcion"))
+
     @app.route("/suscripcion/exportar-usuarios", methods=["POST"])
     @super_requerido
     def suscripcion_exportar_usuarios():
@@ -3288,8 +3615,8 @@ def registrar_rutas(app):
         todos los Administradores. El Super lo envía al cliente (WhatsApp/email)
         y, al importarlo, actualiza la licencia de cada usuario."""
         blob = cifrar_usuarios()
-        # Deja también la copia del archivo en la raíz del repo (para respaldo
-        # y para facilitar la subida a GitHub).
+        # Deja también la copia cifrada en instance/ (excluida de Git), nunca
+        # en la raíz del repositorio.
         try:
             with open(_ruta_archivo_usuarios(), "wb") as fh:
                 fh.write(blob)
@@ -3328,19 +3655,24 @@ def registrar_rutas(app):
         except Exception:
             pass
         creados = resumen.get("aplicados", 0)
+        actualizados = resumen.get("actualizados", 0)
         existian = resumen.get("ya_existian", 0)
+        respaldos_bd = resumen.get("respaldos_bd", 0)
+        partes = []
         if creados:
-            flash("Se crearon %d administrador(es) desde la importación, con "
-                  "clave provisional 'admin' (debe cambiarla en su primer "
-                  "ingreso). " % creados +
-                  ("Además %d ya existían y no se modificaron." % existian
-                   if existian else ""), "success")
-        elif existian:
-            flash("El archivo no trae administradores nuevos; los %d ya "
-                  "existían y no se modificaron." % existian, "success")
+            partes.append(("%d administrador importado" if creados == 1
+                           else "%d administradores importados") % creados)
+        if actualizados:
+            partes.append(("%d actualizado (UUID)" if actualizados == 1
+                           else "%d actualizados (UUID)") % actualizados)
+        if existian:
+            partes.append(f"{existian} ya existía(n)")
+        if respaldos_bd:
+            partes.append(f"{respaldos_bd} respaldo(s) de BD guardado(s) en respaldos_soporte")
+        if partes:
+            flash("Importación completada: " + ", ".join(partes) + ".", "success")
         else:
-            flash("No se encontraron administradores para crear en el "
-                  "archivo importado.", "warning")
+            flash("No se encontraron administradores en el archivo importado.", "warning")
         return redirect(url_for("suscripcion"))
 
     @app.route("/suscripcion/exportar-mis-datos", methods=["POST"])
@@ -3354,7 +3686,12 @@ def registrar_rutas(app):
             flash("Esta opción corresponde al Administrador del proyecto.",
                   "error")
             return redirect(url_for("dashboard"))
-        blob = cifrar_usuarios([actor])
+        ms_actor = _bd.master_session.get(Usuario, actor.id) or actor
+        uuid_pc = obtener_uuid_equipo()
+        if uuid_pc and (getattr(ms_actor, "uuid_equipo", "") or "") != uuid_pc:
+            ms_actor.uuid_equipo = uuid_pc
+            _bd.master_session.commit()
+        blob = cifrar_usuarios([ms_actor])
         buf = io.BytesIO(blob)
         buf.seek(0)
         nombre = ("usuarios_cifrados_%s_%s.lic"
@@ -3370,30 +3707,49 @@ def registrar_rutas(app):
         return render_template("suscripcion_vencida.html", s=s,
                                es_super=bool(u and u.rol == ROL_SUPER),
                                admin_usuario=(dueno.usuario if dueno else ""),
-                               admin_nombres=(dueno.nombres if dueno else ""))
+                               admin_nombres=(dueno.nombres if dueno else ""),
+                               uuid_equipo=obtener_uuid_equipo())
 
     @app.route("/licencia/generar", methods=["POST"])
     @super_requerido
     def licencia_generar():
         """Genera un codigo alfanumerico XXXXX-XXXXX-XXXXX-XXXXX-XXXXX para el
-        plan y el usuario (Administrador) indicado, y lo muestra para copiar.
+        plan, el usuario (Administrador) y el UUID del computador indicado.
 
-        El codigo queda vinculado al usuario titular y al primer equipo que lo
-        active (primer equipo gana). Muestra la pagina 'licencia_generada'.
+        El codigo queda vinculado al usuario titular y a ESE equipo: solo se
+        activa una vez y solo si el UUID coincide. Las peticiones AJAX (la
+        pantalla de suscripcion) reciben JSON para mostrar el codigo inline;
+        el render independiente se conserva solo como respaldo sin JS.
         """
+        es_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest"
+
+        def rechazar(mensaje):
+            if es_ajax:
+                return jsonify(ok=False, error=mensaje), 400
+            flash(mensaje, "error")
+            return redirect(url_for("suscripcion"))
+
         plan = request.form.get("plan", "Mensual")
         if plan not in PLANES_SUSCRIPCION:
             plan = "Mensual"
         uid = request.form.get("usuario_id", type=int)
         titular = (_bd.master_session.get(Usuario, uid)
                    if uid else None)
-        if not titular or titular.rol != "Administrador":
-            flash("Seleccione el usuario Administrador para la licencia.", "error")
-            return redirect(url_for("suscripcion"))
-        codigo = generar_codigo_licencia(plan, titular.usuario)
+        if not titular or titular.rol == ROL_SUPER:
+            return rechazar("Seleccione el usuario para la licencia.")
+        uuid_equipo = normalizar_uuid(request.form.get("uuid_equipo", ""))
+        if not uuid_equipo:
+            return rechazar("Ingrese el UUID del computador destino "
+                            "(XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX).")
+        codigo = generar_codigo_licencia(plan, titular.usuario, uuid_equipo)
+        if es_ajax:
+            return jsonify(ok=True, codigo=codigo, plan=plan,
+                           titular=titular.usuario,
+                           nombres=titular.nombres or "",
+                           uuid_equipo=uuid_equipo)
         return render_template(
             "licencia_generada.html", codigo=codigo, plan=plan,
-            titular=titular)
+            titular=titular, uuid_equipo=uuid_equipo)
 
     @app.route("/licencia/subir", methods=["POST"])
     def licencia_subir():
@@ -3403,10 +3759,8 @@ def registrar_rutas(app):
             flash("Ingrese el código de licencia que le fue entregado.", "error")
             return redirect(url_for("suscripcion_vencida"))
         s = _validar_codigo(codigo, usuario_actual())
-        if s is None:
-            flash("El código de licencia no es válido, ya fue utilizado con "
-                  "anterioridad o no corresponde a su usuario. Cada código "
-                  "tiene un solo uso; si ya lo usó, solicite uno nuevo.",
+        if s is None or s.get("error"):
+            flash((s or {}).get("error") or "El código de licencia no es válido.",
                   "error")
             return redirect(url_for("suscripcion_vencida"))
         plan = s["plan"]
@@ -3656,9 +4010,13 @@ def registrar_rutas(app):
                     g.mes, g.anio = p.mes_actual, p.anio
                 if movidas:
                     db.session.commit()
-                    flash(f"{len(movidas)} orden(es) pendiente(s) se trasladaron a "
-                          f"{MESES[p.mes_actual - 1]} {p.anio} para continuar su registro.",
-                          "success")
+                    n = len(movidas)
+                    cuenta = ("orden pendiente" if n == 1
+                              else "órdenes pendientes")
+                    verbo = "se trasladó" if n == 1 else "se trasladaron"
+                    flash(f"{n} {cuenta} {verbo} a "
+                          f"{MESES[p.mes_actual - 1]} {p.anio} para continuar "
+                          f"su registro.", "success")
             flash("Datos de cabecera guardados correctamente.", "success")
             return redirect(url_for("cabecera"))
         base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -3683,18 +4041,48 @@ def registrar_rutas(app):
         archivo = request.files.get("logo")
         if archivo and archivo.filename:
             ext = os.path.splitext(archivo.filename)[1].lower()
-            if ext in (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp"):
-                destino = os.path.join(app.static_folder, "uploads", f"logo{ext}")
-                archivo.save(destino)
+            # CN-004: nunca SVG (ejecuta scripts si se sirve desde el mismo
+            # origen) y tope propio, además del límite global de 50 MB.
+            permitidas = (".png", ".jpg", ".jpeg", ".gif", ".webp")
+            maximo = 5 * 1024 * 1024
+            datos = archivo.read(maximo + 1) if ext in permitidas else b""
+            if ext == ".png":
+                valido = datos.startswith(b"\x89PNG\r\n\x1a\n")
+            elif ext in (".jpg", ".jpeg"):
+                valido = datos.startswith(b"\xff\xd8\xff")
+            elif ext == ".gif":
+                valido = datos.startswith((b"GIF87a", b"GIF89a"))
+            elif ext == ".webp":
+                valido = len(datos) >= 12 and datos[:4] == b"RIFF" and datos[8:12] == b"WEBP"
+            else:
+                valido = False
+            if valido and len(datos) <= maximo:
+                carpeta = os.path.join(app.static_folder, "uploads")
+                os.makedirs(carpeta, exist_ok=True)
+                destino = os.path.join(carpeta, f"logo{ext}")
+                with open(destino, "wb") as fh:
+                    fh.write(datos)
+                # Retira formatos anteriores para no servir una copia vieja.
+                for antiguo in permitidas:
+                    if antiguo != ext:
+                        viejo = os.path.join(carpeta, f"logo{antiguo}")
+                        if os.path.isfile(viejo):
+                            try:
+                                os.remove(viejo)
+                            except OSError:
+                                pass
                 p.logo_path = f"uploads/logo{ext}"
                 db.session.commit()
                 if request.headers.get("X-Requested-With") == "XMLHttpRequest":
                     return jsonify({"ok": True, "logo_url": url_for("static", filename=p.logo_path)})
                 flash("Logo actualizado correctamente.", "success")
             else:
+                mensaje = ("El archivo supera el tamaño máximo de 5 MB."
+                           if len(datos) > maximo else
+                           "Formato de imagen no permitido. Use PNG, JPG, GIF o WebP.")
                 if request.headers.get("X-Requested-With") == "XMLHttpRequest":
-                    return jsonify({"ok": False, "error": "Formato no permitido"}), 400
-                flash("Formato de imagen no permitido.", "error")
+                    return jsonify({"ok": False, "error": mensaje}), 400
+                flash(mensaje, "error")
         else:
             if request.headers.get("X-Requested-With") == "XMLHttpRequest":
                 return jsonify({"ok": False, "error": "Seleccione un archivo"}), 400
@@ -4251,14 +4639,14 @@ def registrar_rutas(app):
     def almacen_form(mov_id):
         p = get_proyecto()
         m = db.session.get(AlmacenMovimiento, mov_id) if mov_id else AlmacenMovimiento(
-            fecha=fecha_defecto(p), tipo="E",
+            fecha=date.today(), tipo="E",
             mes=p.mes_actual, anio=p.anio)
         if mov_id and m is None:
             abort(404)
         es_modal = bool(request.headers.get("X-Modal")) or request.args.get("modal")
         if not mov_id and not request.method == "POST":
             m.descripcion = request.args.get("descripcion", "").upper()
-            m.und = request.args.get("und", "").upper()
+            m.und = (request.args.get("und", "") or "UND").upper()
             m.tipo = request.args.get("tipo", "E")
             if m.tipo == "E":
                 m.responsable = p.responsable_almacen or ""
@@ -4301,12 +4689,22 @@ def registrar_rutas(app):
                 m.anio = int(request.form.get("anio", p.anio))
             except ValueError:
                 pass
-            if m.tipo == "S":
+            excluir = m.id if mov_id else None
+            ult_salida = ultima_salida_insumo(m.descripcion, excluir_id=excluir)
+            if ult_salida and m.fecha and m.fecha < ult_salida:
+                accion_txt = "la salida" if m.tipo == "S" else "el ingreso"
+                error = ("No se puede registrar {} con fecha {} porque es menor "
+                         "a la última salida registrada ({}) del material \"{}\".").format(
+                             accion_txt, m.fecha.strftime("%d/%m/%Y"),
+                             ult_salida.strftime("%d/%m/%Y"), m.descripcion)
+            if m.tipo == "S" and error is None:
                 try:
                     cantidad_salida = float(request.form.get("cantidad", 1) or 1)
                 except ValueError:
                     cantidad_salida = 1
-                stock = saldo_insumo(m.descripcion, excluir_id=m.id if mov_id else None)
+                stock = saldo_insumo(m.descripcion, excluir_id=excluir)
+                stock_fecha = saldo_insumo(m.descripcion, excluir_id=excluir,
+                                           hasta_fecha=m.fecha)
                 if stock < -1e-9:
                     alerta = ("ALERTA: el material \"{}\" tiene saldo NEGATIVO "
                               "({:,.2f} {}). No se puede registrar la salida. "
@@ -4321,6 +4719,13 @@ def registrar_rutas(app):
                              "disponible ({:,.2f} {}) del material \"{}\".".format(
                                  cantidad_salida, m.und or "UND",
                                  stock, m.und or "UND", m.descripcion))
+                elif stock_fecha + 1e-9 < cantidad_salida:
+                    error = ("En la fecha {} aún no hay saldo suficiente ({:,.2f} {}) "
+                             "para la salida de {:,.2f} {} del material \"{}\". "
+                             "Seleccione una fecha igual o posterior a la entrada.".format(
+                                 m.fecha.strftime("%d/%m/%Y") if m.fecha else "",
+                                 max(0.0, stock_fecha), m.und or "UND",
+                                 cantidad_salida, m.und or "UND", m.descripcion))
             if (m.tipo == "E" and m.descripcion and m.numero_doc
                     and error is None and alerta is None):
                 # Bloqueo servidor: no registrar dos veces el mismo material con la
@@ -4381,6 +4786,15 @@ def registrar_rutas(app):
             if d and n:
                 usados.setdefault(d, set()).add(n)
         usados = {d: sorted(v) for d, v in usados.items()}
+        ultimas_salidas = {}
+        for mv in AlmacenMovimiento.query.filter(AlmacenMovimiento.tipo == "S").all():
+            if mov_id and mv.id == mov_id:
+                continue
+            if mv.fecha and mv.descripcion:
+                k_mat = " ".join(mv.descripcion.split()).upper()
+                f_iso = mv.fecha.strftime("%Y-%m-%d")
+                if k_mat not in ultimas_salidas or f_iso > ultimas_salidas[k_mat]:
+                    ultimas_salidas[k_mat] = f_iso
         tipo_fijo = None if mov_id else (request.args.get("tipo") or "E")
         oc_list = []
         saldo_material = 0.0
@@ -4391,6 +4805,7 @@ def registrar_rutas(app):
         status = 400 if (es_modal and (error or alerta)) else 200
         return render_template(tmpl, m=m, p=p, MESES=MESES,
                                insumos=insumos, precios=precios, usados=usados,
+                               ultimas_salidas=ultimas_salidas,
                                tipo_fijo=tipo_fijo, oc_list=oc_list,
                                saldo_material=saldo_material,
                                bloquear_descripcion=bloquear_descripcion,
@@ -4443,10 +4858,15 @@ def registrar_rutas(app):
                                 AlmacenMovimiento.numero_doc == oc_num).first()):
                     saltados += 1
                     continue
+                fecha_mov = g.fecha or date.today()
+                ult_sal = ultima_salida_insumo(detalle)
+                if ult_sal and fecha_mov < ult_sal:
+                    saltados += 1
+                    continue
                 db.session.add(AlmacenMovimiento(
                     descripcion=detalle,
                     und=(d.und or "UND").strip().upper(),
-                    fecha=g.fecha or datetime.today().date(),
+                    fecha=fecha_mov,
                     tipo="E",
                     cantidad=d.cantidad or 0,
                     precio_unitario=d.precio_unitario or 0,
@@ -5328,6 +5748,10 @@ def registrar_rutas(app):
         align_left_nw = Alignment(horizontal="left", vertical="center")
 
         wb = Workbook()
+        # Las celdas con SUM/ROUND deben recalcularse incluso en visores que
+        # no recalculan automáticamente al abrir el libro.
+        wb.calculation.fullCalcOnLoad = True
+        wb.calculation.forceFullCalc = True
         ws = wb.active
         ws.title = "Manifiesto"
         ws.sheet_properties.pageSetUpPr.fitToPage = True
@@ -5342,7 +5766,6 @@ def registrar_rutas(app):
         ws.print_options.horizontalCentered = False
         ws.sheet_view.view = "pageBreakPreview"
         ws.sheet_view.showGridLines = False
-        ws.print_title_rows = "17:17"
 
         # Columnas ampliadas para ocupar todo el ancho de la hoja A4
         # Priorizar Nombre/Proveedor y Detalle del Gasto
@@ -5369,7 +5792,7 @@ def registrar_rutas(app):
             "Manifiesto de Gasto",
             hdr["modalidad"],
             {"entidad": hdr["entidad"], "unidad": hdr["unidad"],
-             "periodo": hdr["periodo"]},
+             "periodo": hdr["periodo"], "doc_code": "MANIFIESTO"},
             logo_file, info_pairs, [],
             extra_right={
                 1: (f"N° {hdr['n_manifiesto']}", font_num_doc),
@@ -5379,8 +5802,7 @@ def registrar_rutas(app):
             header_heights={'project': 40, 'pair': 15})
 
         # ── Filas 1-12 = encabezado fijo (se repite en cada página) ──
-        ws.row_dimensions[5].height = 0
-        ws.row_dimensions[5].hidden = True
+        # La fila 5 es la franja de marca (altura definida en build_xl_header).
         ws.row_dimensions[11].height = 7
         ws.print_title_rows = "1:12"
 
@@ -5425,36 +5847,38 @@ def registrar_rutas(app):
                 aligns = [align_center_nw, align_left_nw, align_left, align_center_nw,
                           align_center_nw, align_left, align_left, align_center_nw,
                           align_right_num, align_right_num, align_right_num]
-
-        for j, (v, al) in enumerate(zip(vals, aligns), 1):
-            c = ws.cell(row=r, column=j, value=v)
-            c.font = font_td
-            c.alignment = al
-            # Solo aplicar borde si la celda tiene contenido
-            if v is not None and v != "":
-                c.border = border_grid
-            if j in (9, 10, 11) and v:
-                try:
-                    fv = float(v)
-                    if abs(fv * 1000000 - round(fv * 1000000)) > 1e-9:
-                        c.number_format = '#,##0.000000'
-                    else:
+                for j, (v, al) in enumerate(zip(vals, aligns), 1):
+                    c = ws.cell(row=r, column=j, value=v)
+                    c.font = font_td
+                    c.alignment = al
+                    # Solo aplicar borde si la celda tiene contenido
+                    if v is not None and v != "":
+                        c.border = border_grid
+                    if j in (9, 10) and v:
+                        # Cantidad y P.U. admiten hasta 6 decimales; la columna
+                        # 11 es una fórmula y siempre se muestra con 2.
+                        try:
+                            fv = float(v)
+                            if abs(fv * 1000000 - round(fv * 1000000)) > 1e-9:
+                                c.number_format = '#,##0.000000'
+                            else:
+                                c.number_format = '#,##0.00'
+                        except (TypeError, ValueError):
+                            c.number_format = '#,##0.000000'
+                    elif j == 11:
                         c.number_format = '#,##0.00'
-                except Exception:
-                    c.number_format = '#,##0.00'
-                # Height: líneas según ancho de col (G=34, F=22) × 14pt
-                v_texto = str(f["detalle"] or "")
-                v_prov = str(proveedor or "")
-                # ~1.1 chars por unidad de ancho de columna
-                h_texto = math.ceil(len(v_texto) / 37) * 14 if v_texto else 0
-                h_prov = math.ceil(len(v_prov) / 24) * 14 if v_prov else 0
-                ws.row_dimensions[r].height = max(h_texto, h_prov, 18)
+                    # Altura: líneas según ancho de col (G=34, F=22) × 14pt
+                    v_texto = str(f["detalle"] or "")
+                    v_prov = str(proveedor or "")
+                    h_texto = math.ceil(len(v_texto) / 37) * 14 if v_texto else 0
+                    h_prov = math.ceil(len(v_prov) / 24) * 14 if v_prov else 0
+                    ws.row_dimensions[r].height = max(h_texto, h_prov, 18)
                 r += 1
 
             # Subtotal
             ws.merge_cells(f"A{r}:J{r}")
             c_lbl = ws.cell(row=r, column=1,
-                            value=f"SUBTOTAL {s['componente'].upper()} S/.")
+                            value=f"SUBTOTAL {s['label'].upper()} S/.")
             c_lbl.font = font_subtotal
             c_lbl.fill = fill_bg
             c_lbl.alignment = Alignment(horizontal="right", vertical="center")
@@ -5568,6 +5992,8 @@ def registrar_rutas(app):
 
         # ── Ajustes finales ──
         ws.print_area = f"A1:K{firmas_row + 4}"
+        afinar_hoja(ws, desde_fila=tabla_start, ancho_objetivo=141,
+                    min_chars=6, max_chars=42)
 
         buf = io.BytesIO()
         wb.save(buf)
@@ -5832,6 +6258,8 @@ def registrar_rutas(app):
                                     wrap_text=False)
 
         wb = Workbook()
+        wb.calculation.fullCalcOnLoad = True
+        wb.calculation.forceFullCalc = True
         ws = wb.active
         ws.title = "FE-05"
         ws.sheet_properties.pageSetUpPr.fitToPage = True
@@ -5870,20 +6298,19 @@ def registrar_rutas(app):
         responsables = [
             ("Supervisor de Obra", p.supervisor or ""),
             ("Residente de Obra", p.residente or ""),
-            ("Admin. de Obra", p.asistente or ""),
+            ("Admin. de Obra", p.administrador_obra or p.asistente or ""),
         ]
         tabla_start = _build_xl_header(
             ws, ncols,
             "Ejecución Presupuestal Mensual",
             "Total Costo de Construcción por Adm. Directa",
             {"entidad": p.entidad or "", "unidad": p.unidad_ejecutora or "",
-             "periodo": f"PERÍODO: {MESES[mes-1]} - {anio}"},
+             "periodo": f"PERÍODO: {MESES[mes-1]} - {anio}",
+             "doc_code": "FE-05"},
             logo_file, info_pairs, responsables,
             header_heights={'resp': 22}, info_cols="left")
 
-        # ── Ocultar fila 5 spacer + reducir fila 12 spacer ──
-        ws.row_dimensions[5].hidden = True
-        ws.row_dimensions[5].height = 0
+        # ── Franja de marca en fila 5 + reducir fila 12 spacer ──
         ws.row_dimensions[12].height = 7
 
         # ── Auto-ajustar alturas filas 1-11 (encabezado) ──
@@ -5990,6 +6417,12 @@ def registrar_rutas(app):
                         # Cols N°(1), SIAF(2), N°doc(5), CANT(8) = enteros
                         if j in (1, 2, 5, 8):
                             c.number_format = '0'
+                        elif j == 10:
+                            # P.U.: hasta 6 decimales cuando hay residuo.
+                            if abs(float(v) * 1000000 - round(float(v) * 1000000)) > 1e-9:
+                                c.number_format = '#,##0.000000'
+                            else:
+                                c.number_format = '#,##0.00'
                         else:
                             c.number_format = '#,##0.00'
                 tc = ws.cell(row=r, column=ncols, value=f"=K{r}")
@@ -6081,6 +6514,8 @@ def registrar_rutas(app):
         # ── Ajustes finales ──
         ws.print_area = f"A1:{get_column_letter(ncols)}{r}"
 
+        afinar_hoja(ws, desde_fila=tabla_start, ancho_objetivo=195,
+                    min_chars=6, max_chars=32)
         buf = io.BytesIO()
         wb.save(buf)
         buf.seek(0)
@@ -6173,13 +6608,17 @@ def registrar_rutas(app):
         align_right_num = Alignment(horizontal="right", vertical="center")
 
         wb = Workbook()
+        wb.calculation.fullCalcOnLoad = True
+        wb.calculation.forceFullCalc = True
         ws = wb.active
         ws.title = "FE-06"
         ws.sheet_properties.pageSetUpPr.fitToPage = True
         ws.page_setup.orientation = "landscape"
         ws.page_setup.paperSize = ws.PAPERSIZE_A4
         ws.page_setup.fitToWidth = 1
-        ws.page_setup.fitToHeight = 1
+        # Con muchas filas, forzar una sola página de alto deja la letra
+        # ilegible; se pagina de forma natural como la hoja impresa.
+        ws.page_setup.fitToHeight = 0
         ws.page_margins.left = 1.0
         ws.page_margins.right = 1.0
         ws.page_margins.top = 0.4
@@ -6221,23 +6660,22 @@ def registrar_rutas(app):
         responsables = [
             ("Supervisor de Obra", p.supervisor or ""),
             ("Residente de Obra", p.residente or ""),
-            ("Admin. de Obra", p.asistente or ""),
+            ("Admin. de Obra", p.administrador_obra or p.asistente or ""),
         ]
         tabla_start = _build_xl_header(
             ws, ncols,
             "Cuadro Comparativo Presupuesto Analítico Aprobado y Ejecutado",
             f"Período: {MESES[mes-1]} - {anio}",
             {"entidad": p.entidad or "", "unidad": p.unidad_ejecutora or "",
-             "periodo": f"PERÍODO: {MESES[mes-1]} - {anio}"},
+             "periodo": f"PERÍODO: {MESES[mes-1]} - {anio}",
+             "doc_code": "FE-06"},
             logo_file, info_pairs, responsables,
             title_font_size=13,
             header_heights={'entity': 22, 'sub': 16, 'title': 24, 'subtitle': 16,
                             'project': 36, 'pair': 15, 'resp': 16})
 
-        # Eliminar fila 5 (spacer vacio entre encabezado e info-grid)
-        # No usar delete_rows porque desajusta los merges de _build_xl_header
-        ws.row_dimensions[5].hidden = True
-        ws.row_dimensions[5].height = 0
+        # La fila 5 ya no se elimina: es la franja de marca del encabezado.
+        # No usar delete_rows porque desajusta los merges de _build_xl_header.
 
         # Reducir filas spacer (12=before tabla, 31=before PIM, 38=before EXP, 43=trailing)
         for spacer_row in [12, 31, 38, 43]:
@@ -6263,7 +6701,7 @@ def registrar_rutas(app):
         c5b.font = font_val
         c5b.alignment = align_left
         c5b.border = border_grid
-        ws.merge_cells("B6:L6")
+        ws.merge_cells(start_row=6, start_column=2, end_row=6, end_column=ncols)
         for cc in range(3, ncols + 1):
             ws.cell(row=6, column=cc).border = border_grid
 
@@ -6288,7 +6726,7 @@ def registrar_rutas(app):
         # Filas 7-8: info pairs (half-width)
         mid_w = sum(anchos.get(j, 9) for j in range(1, (ncols + 1) // 2 + 1))
         for info_row_idx, row_items in enumerate(info_pairs[1:], start=7):
-            txt = max((item[1] for item in ws.cell(info_row_idx, 1).value and [] or []),
+            txt = max((item[1] for item in row_items),
                       key=lambda x: len(str(x or "")), default="")
             ws.row_dimensions[info_row_idx].height = max(15, _xl_row_height(txt, mid_w, 10))
         # Filas 9-11: responsables (value width = full row)
@@ -6601,6 +7039,8 @@ def registrar_rutas(app):
         # ── Ajustes finales ──
         ws.print_area = f"A1:{get_column_letter(ncols)}{r}"
 
+        afinar_hoja(ws, desde_fila=tabla_start, ancho_objetivo=160,
+                    min_chars=6, max_chars=30)
         buf = io.BytesIO()
         wb.save(buf)
         buf.seek(0)
@@ -6650,18 +7090,9 @@ def registrar_rutas(app):
         mes = param_int("mes", p.mes_actual, lo=1, hi=12)
         anio = p.anio
         d = panel_datos(mes, anio)
-        try:
-            from . import helpers as _h
-            mi = _h.mes_inicio_obra()
-            mc = list(range(mi, mes + 1)) if mi and mes >= mi else (d.get('meses_col') or list(range(1, mes + 1)))
-            d['meses_col'] = mc
-        except Exception:
-            try:
-                mi = mes_inicio_obra()
-                mc = list(range(mi, mes + 1)) if mi and mes >= mi else d.get('meses_col')
-                if mc: d['meses_col'] = mc
-            except Exception:
-                pass
+        # FE-04: ``panel_datos`` es la única fuente de verdad de las columnas
+        # de meses. Los cálculos duplicados que había aquí podían dejar el
+        # Excel con columnas distintas a la hoja impresa y a la pantalla.
 
         PE = _temas.paleta_excel(p.tema or "")
         AZUL = PE["AZUL"]; AZUL_OSC = PE["AZUL_OSC"]; AZUL_CLARO = PE["AZUL_CLARO"]
@@ -6699,17 +7130,12 @@ def registrar_rutas(app):
         align_r_w = Alignment(horizontal="right", vertical="center", wrap_text=True)
 
         num_fmt = '#,##0.00'
-        try:
-            mi = p.fecha_inicio.month if getattr(p, 'fecha_inicio') else 1
-            if not mi or mi < 1:
-                mi = __import__('informe_web.helpers', fromlist=['mes_inicio_obra']).mes_inicio_obra()
-            meses_col = list(range(mi, mes + 1)) if mi and mes >= mi else d.get("meses_col") or list(range(1, mes + 1))
-        except Exception:
-            meses_col = d.get("meses_col") or list(range(1, mes + 1))
+        meses_col = d.get("meses_col") or [mes]
         ncols = max(7, 2 + len(meses_col))
-        d["meses_col"] = meses_col
 
         wb = Workbook()
+        wb.calculation.fullCalcOnLoad = True
+        wb.calculation.forceFullCalc = True
         ws = wb.active
         ws.title = "Resumen Financiero"
         ws.sheet_view.showGridLines = False
@@ -6831,12 +7257,14 @@ def registrar_rutas(app):
             "Resumen Financiero",
             f"Período: {d['mes_nombre']} - {anio}",
             {"entidad": p.entidad or "", "unidad": p.unidad_ejecutora or "",
-             "periodo": f"PERÍODO: {d['mes_nombre']} - {anio}"},
+             "periodo": f"PERÍODO: {d['mes_nombre']} - {anio}",
+             "doc_code": "PANEL"},
             logo_file, info_pairs, responsables,
             title_font_size=14,
             header_heights={'entity': 22, 'sub': 15, 'title': 24, 'subtitle': 15,
                             'project': 34, 'pair': 15, 'resp': 16})
         r += 1
+        inicio_datos = r
 
         # ── I. Resumen de la Ejecución Presupuestal ──
         r = band(r, "I. RESUMEN DE LA EJECUCION PRESUPUESTAL", 1)
@@ -7061,6 +7489,8 @@ def registrar_rutas(app):
             r += 1
 
         ws.print_area = f"A1:{last_col}{r}"
+        afinar_hoja(ws, desde_fila=inicio_datos, ancho_objetivo=121,
+                    min_chars=6, max_chars=44)
         buf = io.BytesIO()
         wb.save(buf)
         buf.seek(0)
@@ -7079,8 +7509,10 @@ def registrar_rutas(app):
         diario = almacen_diario(mes, anio)
         material = request.args.get("material", "").strip()
         if material:
+            mat_key = " ".join(material.split()).upper()
             diario = dict(diario)
-            diario["items"] = [i for i in diario["items"] if i["descripcion"] == material]
+            diario["items"] = [i for i in diario["items"]
+                               if " ".join((i["descripcion"] or "").split()).upper() == mat_key]
         return render_template("fe07_imprimir.html", p=p, mes=mes, anio=anio,
                                MESES=MESES, diario=diario)
 

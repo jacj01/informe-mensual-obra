@@ -265,6 +265,7 @@ class Usuario(db.Model):
     susc_inicio = db.Column(db.Date)
     susc_fin = db.Column(db.Date)
     susc_activa = db.Column(db.Boolean)
+    uuid_equipo = db.Column(db.String(40), default="")
     # CN-002: obliga a cambiar la contrasena en el proximo ingreso (cuentas con
     # clave por defecto o creadas como temporales).
     debe_cambiar_clave = db.Column(db.Boolean, default=False)
@@ -332,15 +333,17 @@ class LicenciaUtilizada(db.Model):
     usuario = db.Column(db.String(80), default="")
     plan = db.Column(db.String(20), default="")
     maquina = db.Column(db.String(80), default="")
+    uuid_equipo = db.Column(db.String(40), default="")
     fecha_uso = db.Column(db.DateTime, default=datetime.utcnow)
 
 
 class LicenciaEmitida(db.Model):
     """Código de licencia alfanumérico emitido por el Super Usuario.
 
-    Cada código queda ligado al Administrador (usuario) para quien se generó
-    y a un plan. La serie (única) se incrusta en el código y se marca como
-    utilizada al activarla la primera vez, junto con el equipo que la usó.
+    Cada código queda ligado al Administrador (usuario) para quien se generó,
+    a un plan y al UUID del computador autorizado. La serie (única) se incrusta
+    en el código y se marca como utilizada al activarla la primera vez: uso
+    único estricto y solamente en ese equipo.
     """
     __tablename__ = "licencias_emitidas"
     id = db.Column(db.Integer, primary_key=True)
@@ -351,6 +354,7 @@ class LicenciaEmitida(db.Model):
     usada = db.Column(db.Boolean, default=False)
     usada_por = db.Column(db.String(80), default="")
     maquina = db.Column(db.String(80), default="")
+    uuid_equipo = db.Column(db.String(40), default="")
     fecha_uso = db.Column(db.DateTime)
 
 

@@ -12,7 +12,9 @@ cada administrador se guardan en INFORME_DATOS_DIR (también aislable en
 pruebas).
 """
 import os
+import threading
 
+from flask import current_app
 from sqlalchemy import create_engine, text
 import sqlalchemy as sa
 from sqlalchemy.orm import scoped_session, sessionmaker
@@ -39,6 +41,60 @@ _tenants = {}
 # Tenants cuyo esquema ya fue creado/alineado en este proceso: evita repetir
 # create_all + migraciones en cada login fallido o cada peticion (CN-007).
 _TENANT_LISTOS = set()
+# CN-014: cada tenant se migra como máximo una vez por proceso, incluso si dos
+# peticiones (hilos de Waitress) llegan simultáneamente al mismo administrador.
+_TENANT_LOCKS = {}
+_TENANT_LOCKS_GLOBAL = threading.Lock()
+
+
+class _MotoresPorHilo(dict):
+    """``db.engines`` con el motor por defecto aislado por hilo.
+
+    Flask-SQLAlchemy resuelve ``db.session`` desde ``db.engines[None]`` en cada
+    sentencia. Un diccionario global compartido permite que, con varios hilos,
+    una petición del administrador A ejecute SQL con el motor del B. Esta
+    subclase mantiene el valor de la clave ``None`` en almacenamiento local de
+    hilo: cada petición ve siempre su propio motor sin tocar las demás.
+    """
+
+    def __init__(self, inicial=None):
+        super().__init__(inicial or {})
+        self._local = threading.local()
+
+    def _motor_hilo(self):
+        return getattr(self._local, "engine", None)
+
+    def __contains__(self, clave):
+        return (clave is None and self._motor_hilo() is not None) or \
+            super().__contains__(clave)
+
+    def __getitem__(self, clave):
+        if clave is None:
+            motor = self._motor_hilo()
+            if motor is not None:
+                return motor
+        return super().__getitem__(clave)
+
+    def get(self, clave, defecto=None):
+        if clave in self:
+            return self[clave]
+        return defecto
+
+    def __setitem__(self, clave, valor):
+        if clave is None:
+            self._local.engine = valor
+        else:
+            super().__setitem__(clave, valor)
+
+
+def _lock_tenant(admin_id):
+    """Devuelve el lock exclusivo de un tenant (creado bajo un lock global)."""
+    with _TENANT_LOCKS_GLOBAL:
+        lock = _TENANT_LOCKS.get(admin_id)
+        if lock is None:
+            lock = threading.Lock()
+            _TENANT_LOCKS[admin_id] = lock
+        return lock
 
 
 def master_url():
@@ -94,6 +150,13 @@ def init_databases():
     if master_engine is None:
         master_engine = db.engine
         master_session = scoped_session(sessionmaker(bind=master_engine))
+    # El motor por defecto debe resolverse por hilo, no de forma global.
+    # ``engines`` es una propiedad de solo lectura: se sustituye la entrada del
+    # mapa por aplicación, que es el diccionario que realmente consulta la
+    #sesión ORM en cada sentencia.
+    if not isinstance(db.engines, _MotoresPorHilo):
+        db._app_engines[current_app._get_current_object()] = \
+            _MotoresPorHilo(db.engines)
     return master_engine, master_session
 
 
@@ -289,14 +352,17 @@ def ensure_tenant(admin_id):
     eng = tenant_engine(admin_id)
     if admin_id in _TENANT_LISTOS:
         return eng
-    db.metadata.create_all(bind=eng, tables=tablas_tenant())
-    _migrar_esquema_usuario(eng)
-    _migrar_esquema_trabajador(eng)
-    _migrar_esquema_proyecto(eng)
-    _reparar_clasificadores(eng)
-    _migrar_esquema_resto(eng)
-    _renombrar_componente_supervision(eng)
-    _TENANT_LISTOS.add(admin_id)
+    with _lock_tenant(admin_id):
+        if admin_id in _TENANT_LISTOS:
+            return eng
+        db.metadata.create_all(bind=eng, tables=tablas_tenant())
+        _migrar_esquema_usuario(eng)
+        _migrar_esquema_trabajador(eng)
+        _migrar_esquema_proyecto(eng)
+        _reparar_clasificadores(eng)
+        _migrar_esquema_resto(eng)
+        _renombrar_componente_supervision(eng)
+        _TENANT_LISTOS.add(admin_id)
     return eng
 
 
@@ -319,14 +385,13 @@ def dispose_tenant(admin_id):
 
 
 def bind_session(engine):
-    """Apunta la sesión ORM por defecto a un motor.
+    """Apunta la sesión ORM por defecto al motor correspondiente al hilo actual.
 
     Se invoca al inicio de cada petición con el motor correcto según la sesión
-    del navegador (base del administrador o maestra).
-
-    Flask-SQLAlchemy resuelve el bind de cada modelo desde ``db.engines``
-    (ignora el ``bind`` del sessionmaker), por eso se reemplaza el motor por
-    defecto (clave ``None``) y se descarta la sesión del hilo.
+    del navegador (base del administrador o maestra). ``db.engines`` es un
+    ``_MotoresPorHilo``: asignar la clave ``None`` modifica solo el hilo que
+    atiende esta petición, de modo que otra petición no puede cambiar el motor
+    mientras ésta ejecuta sentencias.
     """
     if engine is None:
         return
